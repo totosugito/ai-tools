@@ -38,6 +38,7 @@ uv pip install tokenizers==0.22.1
 Deploy the `PaddleOCR-VL-1.6` model using vLLM:
 
 ```bash
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
 vllm serve PaddlePaddle/PaddleOCR-VL-1.6 --trust-remote-code --max-num-batched-tokens 16384 --no-enable-prefix-caching --mm-processor-cache-gb 0
 # or
 vllm serve PaddlePaddle/PaddleOCR-VL-1.6 --trust-remote-code --max-num-batched-tokens 8096 --no-enable-prefix-caching --mm-processor-cache-gb 0

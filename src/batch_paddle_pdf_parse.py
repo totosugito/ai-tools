@@ -12,7 +12,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Batch process PDF files in a directory using batch_paddle_pdf_parse.py")
     parser.add_argument("--input-dir", type=str, default=default_input_dir, help="Directory containing PDF/image files to process")
-    parser.add_argument("--output-dir", type=str, default=default_output_dir, help="Directory where subdirectories for each PDF will be created")
+    parser.add_argument("--output-dir", type=str, default=None, help="Directory where subdirectories for each PDF will be created (defaults to input-dir)")
     parser.add_argument("--pages", type=str, default="all", help="Page indices to process for each document (default: 'all')")
     parser.add_argument("--host", type=str, default="http://0.0.0.0:8000/v1", help="vLLM server API base URL")
     parser.add_argument("--model", type=str, default="PaddlePaddle/PaddleOCR-VL-1.6", help="Model name served by vLLM")
@@ -26,6 +26,7 @@ def main():
     args = parser.parse_args()
 
     input_dir = os.path.abspath(args.input_dir)
+    output_dir = os.path.abspath(args.output_dir) if args.output_dir else input_dir
     if not os.path.isdir(input_dir):
         print(f"Error: Input directory does not exist: {input_dir}")
         sys.exit(1)
@@ -58,7 +59,7 @@ def main():
             "--host", args.host,
             "--model", args.model,
             "--scale", str(args.scale),
-            "--output-dir", args.output_dir,
+            "--output-dir", output_dir,
             "--format", args.format,
             "--css", "true" if args.css else "false",
             "--margin-filter", str(args.margin_filter),
