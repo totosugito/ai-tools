@@ -1,20 +1,24 @@
+import argparse
 import json
 import os
+import re
 import time
 from cloakbrowser import launch
 
-# We will save the results here so the next step can use it
-DATA_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "search_results.json")
+def sanitize_dirname(name):
+    # Lowercase, replace non-alphanumeric characters with underscores, collapse multiple underscores, strip
+    s = re.sub(r'[^a-zA-Z0-9]+', '_', name.lower()).strip('_')
+    return s or 'query'
 
-def search_google(query, num_results=10):
-    print(f"Starting browser to search for: '{query}'")
+def search_google(query, num_results=10, headless=True):
+    print(f"Starting browser to search for: '{query}' (headless={headless})")
     
     # Use CloakBrowser's native launch with advanced anti-bot protections
     # Note: Replace the proxy string with your actual residential proxy credentials
     browser = launch(
         # proxy=os.environ.get("PROXY_URL", "http://user:pass@residential-proxy:port"),  # uncomment when you have a real proxy
         # geoip=True,       # requires a proxy to be set
-        headless=False,   # some sites detect headless even with C++ patches
+        headless=headless,
         humanize=True,    # human-like mouse, keyboard, scroll
     )
     page = browser.new_page()
@@ -61,23 +65,51 @@ def search_google(query, num_results=10):
     return urls
 
 def main():
-    query = "Sejarah Pramuka"
-    urls = search_google(query, num_results=10)
+    parser = argparse.ArgumentParser(description="Search Google and save URLs to a query-specific folder.")
+    parser.add_argument("--query", type=str, help="Search query (e.g. 'Sejarah Pramuka')")
+    parser.add_argument("--num-results", type=int, help="Number of URLs to retrieve")
+    parser.add_argument("--headful", action="store_true", help="Show browser UI during search (runs headful instead of headless)")
+    args = parser.parse_args()
+
+    query = args.query
+    if not query:
+        query = input("Enter search query (default: 'Sejarah Pramuka'): ").strip()
+        if not query:
+            query = "Sejarah Pramuka"
+
+    num_results = args.num_results
+    if not num_results:
+        num_input = input("Enter number of results to fetch (default: 10): ").strip()
+        if num_input.isdigit():
+            num_results = int(num_input)
+        else:
+            num_results = 5
+
+    # Sanitize the query to create a safe directory name
+    dir_name = sanitize_dirname(query)
+    output_dir = os.path.join(os.path.dirname(__file__), "..", "..", "data", dir_name)
+    data_file = os.path.join(output_dir, "search_results.json")
+
+    # Run browser headless by default (headless=True), unless --headful is specified
+    headless_mode = not args.headful
+    urls = search_google(query, num_results=num_results, headless=headless_mode)
     
     print(f"\n--- Found {len(urls)} URLs for '{query}' ---")
     for idx, url in enumerate(urls, 1):
         print(f"{idx}. {url}")
         
     # Save to data directory for next steps
-    os.makedirs(os.path.dirname(DATA_FILE), exist_ok=True)
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
+    os.makedirs(output_dir, exist_ok=True)
+    with open(data_file, "w", encoding="utf-8") as f:
         json.dump({
             "query": query,
+            "sanitized_query": dir_name,
             "urls": urls
         }, f, indent=4)
         
-    print(f"\nSaved results to {DATA_FILE}")
-    print("You can now use this JSON file for the extraction step without searching again!")
+    print(f"\nSaved results to {data_file}")
+    print(f"You can now run: uv run src/lecture/step_2_extract.py --dir {dir_name}")
 
 if __name__ == "__main__":
     main()
+

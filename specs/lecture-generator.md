@@ -25,7 +25,7 @@ An AI-powered automated research and course generation tool. The system searches
   - **CloakBrowser & Readability.js**: Use the same CloakBrowser instance to visit each extracted URL. Load `Readability.js` from a local file (automatically fetched at runtime if missing) and inject it into the page context to extract clean text while bypassing Content Security Policy (CSP) blocks.
 - **Data Filtering:** Automatically skip non-HTML content (e.g., `.pdf`, `.jpg`) to ensure fast and reliable text extraction.
 - **Output:** Clean text converted to formatted Markdown (using `markdownify`) and saved to individual `.md` files in a `data/articles/` directory. The **Source URL** and Title are prepended to the top of each file for proper AI citations later.
-- **Image Handling (Optional):** By default, image URLs are preserved as online links. Setting `DOWNLOAD_IMAGES=1` enables offline mode, which downloads all images to `data/articles/images/` and rewrites the HTML sources before converting to Markdown.
+- **Image Handling:** By default, all images from the source articles are downloaded locally to `data/<sanitized_query>/articles/images/` and HTML image sources are rewritten to refer to the local paths before converting to Markdown. Offline mode can be disabled using the `--no-images` flag.
 - **Error Handling:** Gracefully skip pages behind paywalls, broken links, or aggressive bot blockers.
 
 ### 4. AI Generation Step
@@ -50,19 +50,41 @@ An AI-powered automated research and course generation tool. The system searches
 ## How to Run the Proof of Concept (PoC)
 The system is modularized into three Python scripts. We use `uv` to automatically handle dependencies at runtime:
 
-1. **Step 1 & 2 (Search):** 
-   Finds the top URLs and saves them to `data/search_results.json`.
+1. **Step 1 (Search):** 
+   Finds the top URLs and saves them to a query-specific folder `data/<sanitized_query>/search_results.json`.
    ```bash
-   uv run src/poc_search.py
+   # Run interactively (will prompt for query and results limit):
+   uv run src/lecture/step_1_search.py
+   
+   # Or run with CLI parameters (runs headless/without UI by default):
+   uv run src/lecture/step_1_search.py --query "Sejarah Pramuka" --num-results 5
+   
+   # Run with browser UI visible:
+   uv run src/lecture/step_1_search.py --query "Sejarah Pramuka" --headful
    ```
-2. **Step 3 (Extraction):** 
-   Visits URLs, extracts clean Markdown, and saves to `data/articles/article_X.md`.
+
+2. **Step 2 (Extraction):** 
+   Visits URLs, extracts clean Markdown, and saves to `data/<sanitized_query>/articles/article_X.md`.
    ```bash
-   uv run --with markdownify src/poc_extract.py
+   # Run interactively (will prompt for query directory name):
+   uv run --with markdownify src/lecture/step_2_extract.py
+   
+   # Or run with CLI parameters (downloads images by default):
+   uv run --with markdownify src/lecture/step_2_extract.py --dir sejarah_pramuka
+   
+   # Run without downloading images offline:
+   uv run --with markdownify src/lecture/step_2_extract.py --dir sejarah_pramuka --no-images
+   
+   # Run with browser UI visible:
+   uv run --with markdownify src/lecture/step_2_extract.py --dir sejarah_pramuka --headful
    ```
-   *(Optional) To download images offline, prepend the command with `DOWNLOAD_IMAGES=1`*
-3. **Step 4 & 5 (AI Generation):** 
-   Reads all extracted Markdown files and uses the 9router API to write the final lecture.
+
+3. **Step 3 (AI Generation):** 
+   Reads all extracted Markdown files in `data/<sanitized_query>/articles/` and uses the 9router API to write the final lecture to `data/<sanitized_query>/final_lecture.md`.
    ```bash
-   uv run --with openai src/poc_generate.py
+   # Run interactively (will prompt for query directory name):
+   uv run --with openai src/lecture/step_3_generate.py
+   
+   # Or run with CLI parameters:
+   uv run --with openai src/lecture/step_3_generate.py --dir sejarah_pramuka
    ```

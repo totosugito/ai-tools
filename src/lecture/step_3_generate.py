@@ -1,22 +1,23 @@
+import argparse
 import os
 import glob
 from openai import OpenAI
-
-ARTICLES_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "articles")
-OUTPUT_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "final_lecture.md")
 
 # 9router API configuration
 API_URL = "http://localhost:20128/v1"
 API_KEY = "sk-9f16b388e5934aec-tpyz9p-4fc223bf"
 MODEL = "thinking"
 
-def generate_lecture():
-    print("Membaca artikel yang telah diekstrak...")
+def generate_lecture(dir_name):
+    articles_dir = os.path.join(os.path.dirname(__file__), "..", "..", "data", dir_name, "articles")
+    output_file = os.path.join(os.path.dirname(__file__), "..", "..", "data", dir_name, "final_lecture.md")
+
+    print(f"Membaca artikel yang telah diekstrak di {articles_dir}...")
     articles_content = ""
     
-    file_paths = glob.glob(os.path.join(ARTICLES_DIR, "*.md"))
+    file_paths = glob.glob(os.path.join(articles_dir, "*.md"))
     if not file_paths:
-        print("Tidak ada artikel yang ditemukan. Silakan jalankan poc_extract.py terlebih dahulu.")
+        print("Tidak ada artikel yang ditemukan. Silakan jalankan step_2_extract.py terlebih dahulu.")
         return
         
     for path in file_paths:
@@ -57,13 +58,28 @@ def generate_lecture():
         lecture_text = response.choices[0].message.content
         
         # 4. Simpan output
-        with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+        with open(output_file, "w", encoding="utf-8") as f:
             f.write(lecture_text)
             
-        print(f"\nSukses! Naskah kuliah berhasil dibuat dan disimpan di {OUTPUT_FILE}")
+        print(f"\nSukses! Naskah kuliah berhasil dibuat dan disimpan di {output_file}")
         
     except Exception as e:
         print(f"Terjadi kesalahan saat memanggil API: {e}")
 
+def main():
+    parser = argparse.ArgumentParser(description="Generate synthesized lecture from articles in a query folder.")
+    parser.add_argument("--dir", type=str, help="The query directory name (e.g. 'sejarah_pramuka')")
+    args = parser.parse_args()
+
+    dir_name = args.dir
+    if not dir_name:
+        dir_name = input("Enter query directory name (e.g. 'sejarah_pramuka'): ").strip()
+        if not dir_name:
+            print("Error: Directory name is required.")
+            return
+
+    generate_lecture(dir_name)
+
 if __name__ == "__main__":
-    generate_lecture()
+    main()
+

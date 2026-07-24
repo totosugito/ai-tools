@@ -1,11 +1,9 @@
+import argparse
 import json
 import os
 import time
 import httpx
 from cloakbrowser import launch
-
-DATA_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "search_results.json")
-OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "articles")
 
 def load_readability():
     """Loads Mozilla's Readability.js from local disk. Downloads it if not found."""
@@ -27,12 +25,15 @@ def load_readability():
     with open(readability_path, "r", encoding="utf-8") as f:
         return f.read()
 
-def extract_content():
-    if not os.path.exists(DATA_FILE):
-        print(f"Error: {DATA_FILE} not found. Run poc_search.py first.")
+def extract_content(dir_name, headless=True, download_images=True):
+    data_file = os.path.join(os.path.dirname(__file__), "..", "..", "data", dir_name, "search_results.json")
+    output_dir = os.path.join(os.path.dirname(__file__), "..", "..", "data", dir_name, "articles")
+
+    if not os.path.exists(data_file):
+        print(f"Error: {data_file} not found. Run step_1_search.py first.")
         return
 
-    with open(DATA_FILE, "r", encoding="utf-8") as f:
+    with open(data_file, "r", encoding="utf-8") as f:
         data = json.load(f)
         
     urls = data.get("urls", [])
@@ -43,15 +44,15 @@ def extract_content():
         return
 
     # Create output directory
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    os.makedirs(output_dir, exist_ok=True)
     
     # Get Readability source code
     readability_src = load_readability()
     
-    print("Starting CloakBrowser for extraction...")
+    print(f"Starting CloakBrowser for extraction (headless={headless})...")
     browser = launch(
         # proxy=os.environ.get("PROXY_URL", "http://user:pass@residential-proxy:port"), 
-        headless=False,
+        headless=headless,
         humanize=True
     )
     page = browser.new_page()
@@ -90,13 +91,13 @@ def extract_content():
                 title = article.get("title", f"Article {idx}")
                 html_content = article["content"]
                 
-                # OPTIONAL FEATURE: Download images offline if flag is set
-                if os.environ.get("DOWNLOAD_IMAGES") == "1":
+                # OPTIONAL FEATURE: Download images offline
+                if download_images:
                     import re
                     import urllib.request
                     from urllib.parse import urlparse
                     
-                    images_dir = os.path.join(OUTPUT_DIR, "images")
+                    images_dir = os.path.join(output_dir, "images")
                     os.makedirs(images_dir, exist_ok=True)
                     
                     def download_and_replace_image(match):
@@ -136,7 +137,7 @@ def extract_content():
                 
                 # Save to file as Markdown
                 filename = f"article_{idx}.md"
-                filepath = os.path.join(OUTPUT_DIR, filename)
+                filepath = os.path.join(output_dir, filename)
                 
                 with open(filepath, "w", encoding="utf-8") as out_f:
                     # Include the reference link and format as markdown
@@ -157,6 +158,25 @@ def extract_content():
     
     print("\n--- Extraction Complete ---")
     print(f"Successfully extracted {len(results)} articles.")
+    print(f"You can now run: uv run src/lecture/step_3_generate.py --dir {dir_name}")
+
+def main():
+    parser = argparse.ArgumentParser(description="Extract clean articles using Readability.js from a query folder.")
+    parser.add_argument("--dir", type=str, help="The query directory name (e.g. 'sejarah_pramuka')")
+    parser.add_argument("--headful", action="store_true", help="Show browser UI during extraction (runs headful instead of headless)")
+    parser.add_argument("--no-images", action="store_false", dest="download_images", default=True, help="Disable downloading images offline")
+    args = parser.parse_args()
+
+    dir_name = args.dir
+    if not dir_name:
+        dir_name = input("Enter query directory name (e.g. 'sejarah_pramuka'): ").strip()
+        if not dir_name:
+            print("Error: Directory name is required.")
+            return
+
+    headless_mode = not args.headful
+    extract_content(dir_name, headless=headless_mode, download_images=args.download_images)
 
 if __name__ == "__main__":
-    extract_content()
+    main()
+
