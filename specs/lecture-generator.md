@@ -79,12 +79,28 @@ The system is modularized into three Python scripts. We use `uv` to automaticall
    uv run --with markdownify src/lecture/step_2_extract.py --dir sejarah_pramuka --headful
    ```
 
-3. **Step 3 (AI Generation):** 
+3. **Step 2b (AI Prompt Customization - Optional):** 
+   Generates a highly optimized, custom Markdown system prompt using AI and saves it to `data/<sanitized_query>/prompt.md`.
+   ```bash
+   # Run interactively (will prompt for directory and custom instructions):
+   uv run --with openai --with python-dotenv src/lecture/generate_prompt.py
+   
+   # Or run with CLI parameters (defaults to English 'en'):
+   uv run --with openai --with python-dotenv src/lecture/generate_prompt.py --dir sejarah_pramuka --instruction "pembahasan mengenai Sejarah Pramuka untuk anak SD kelas 6"
+   
+   # Or specify the target output language ('en' or 'id'):
+   uv run --with openai --with python-dotenv src/lecture/generate_prompt.py --dir sejarah_pramuka --instruction "pembahasan mengenai Sejarah Pramuka untuk anak SD kelas 6" --language id
+   ```
+
+4. **Step 3 (AI Generation):** 
    Reads all extracted Markdown files in `data/<sanitized_query>/articles/` and uses the 9router API to write the final lecture to `data/<sanitized_query>/final_lecture.md`.
    ```bash
    # Run interactively (will prompt for query directory name):
-   uv run --with openai src/lecture/step_3_generate.py
+   uv run --with openai --with python-dotenv src/lecture/step_3_generate.py
    
-   # Or run with CLI parameters:
-   uv run --with openai src/lecture/step_3_generate.py --dir sejarah_pramuka
+   # Or run with CLI parameters (defaults to English 'en'):
+   uv run --with openai --with python-dotenv src/lecture/step_3_generate.py --dir sejarah_pramuka
+   
+   # Or specify the target output language ('en' or 'id') to force the output language:
+   uv run --with openai --with python-dotenv src/lecture/step_3_generate.py --dir sejarah_pramuka --language id
    ```
