@@ -59,42 +59,40 @@ python src/course/mcp_server.py
 ```
 This runs the server using standard input/output (stdio), which is exactly what AI desktop clients expect when using a `command` configuration.
 
-**Option 3: Running over SSE (Network mode on 127.0.0.1)**
-If you prefer not to configure absolute file paths in your AI Client, you can configure your `.env` file to use SSE mode:
+**Option 3: Running over HTTP (Network mode on 127.0.0.1)**
+If you prefer to run the MCP server as a standalone network service, set your `.env` file:
 ```env
-MCP_TRANSPORT=sse
+MCP_TRANSPORT=http
 MCP_PORT=8000
 ```
-Then, you can start the server normally and it will use that port:
+Then start the server in your terminal:
 ```bash
 python src/course/mcp_server.py
 ```
-*Note: You must keep this command running in your terminal for the AI to connect.*
+*Note: Keep this command running in your terminal while using your AI assistant.*
 
 ### Connecting to an AI Client
 
-Depending on how you ran the server above, here is how you configure your AI assistant (e.g. Claude Desktop or Cursor).
+Depending on how you run the server, configure your MCP settings file (e.g. `~/.gemini/config/mcp_config.json`):
 
-**If using Stdio (Option 2):**
+**Option A: Stdio (Recommended — no manual terminal required):**
 ```json
 {
   "mcpServers": {
     "CourseGenerator": {
       "command": "python",
-      "args": ["/absolute/path/to/ai-tools/src/course/mcp_server.py"]
+      "args": ["/home/toto/Documents/ai-tools/src/course/mcp_server.py"]
     }
   }
 }
 ```
 
-**If using SSE / Port 8000 (Option 3):**
-*(Note: Not all AI clients support SSE configurations yet, but for those that do, it looks like this)*
+**Option B: HTTP Server Mode (Port 8000):**
 ```json
 {
   "mcpServers": {
     "CourseGenerator": {
-      "type": "sse",
-      "url": "http://127.0.0.1:8000/sse"
+      "serverUrl": "http://127.0.0.1:8000/mcp"
     }
   }
 }

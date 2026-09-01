@@ -71,7 +71,19 @@ if __name__ == "__main__":
     port = int(os.environ.get("MCP_PORT", 8000))
     
     if transport == "sse":
-        print(f"Starting CourseGenerator MCP Server (SSE mode on port {port})...")
-        mcp.run(transport="sse", port=port)
+        print(f"Starting CourseGenerator MCP Server (SSE mode on port {port}, endpoint: http://127.0.0.1:{port}/sse)...")
+        mcp.run(transport="sse", port=port, host="127.0.0.1")
+    elif transport in ("http", "streamable-http"):
+        print(f"Starting CourseGenerator MCP Server (HTTP mode on port {port}, endpoint: http://127.0.0.1:{port}/mcp)...")
+        mcp.run(
+            transport="http",
+            port=port,
+            host="127.0.0.1",
+            json_response=True,
+            stateless_http=True,
+        )
     else:
         mcp.run()
+
+
+
