@@ -1,1 +1,7 @@
 pypdfium2==5.11.0
+openai
+python-dotenv
+cloakbrowser
+fastmcp
+mcp
+markdownify
