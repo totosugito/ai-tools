@@ -68,8 +68,35 @@ def decode_bing_url(raw_url: str) -> str:
     return raw_url
 
 
-def should_skip_url(url: str, allow_pdf: bool, excluded_urls: set[str], seen_urls: set[str]) -> bool:
-    """Common filter for unwanted, binary, or duplicate URLs."""
+NON_TEXT_EXTENSIONS = (
+    ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".odt", ".odp", ".ods",
+    ".rtf", ".epub", ".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac", ".mp4", ".mov",
+    ".avi", ".mkv", ".webm", ".wmv", ".flv", ".zip", ".rar", ".7z", ".tar", ".gz",
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico",
+)
+
+NON_TEXT_HOSTS = (
+    "youtube.com", "youtu.be", "tiktok.com", "spotify.com", "soundcloud.com",
+    "vimeo.com", "dailymotion.com", "slideshare.net", "scribd.com",
+)
+
+NON_TEXT_TITLE_MARKERS = ("| pdf", "| pptx", "| ppt", "| doc", "| docx", "[pdf]", "[ppt]")
+
+
+def is_non_text_url(url: str) -> bool:
+    """Return True if URL points to a binary/media file or non-article media/slide host."""
+    parsed = urlparse(url)
+    path_lower = parsed.path.lower()
+    host_lower = parsed.netloc.lower()
+    if any(path_lower.endswith(ext) for ext in NON_TEXT_EXTENSIONS):
+        return True
+    if any(host_lower == h or host_lower.endswith("." + h) for h in NON_TEXT_HOSTS):
+        return True
+    return False
+
+
+def should_skip_url(url: str, excluded_urls: set[str], seen_urls: set[str]) -> bool:
+    """Common filter for non-text, unwanted, or duplicate URLs."""
     if not url or not url.startswith("http"):
         return True
     parsed = urlparse(url)
@@ -77,7 +104,7 @@ def should_skip_url(url: str, allow_pdf: bool, excluded_urls: set[str], seen_url
         return True
     if "bing.com" in parsed.netloc and parsed.path.startswith("/ck/"):
         return True
-    if not allow_pdf and parsed.path.lower().endswith(".pdf"):
+    if is_non_text_url(url):
         return True
     if url in excluded_urls or url in seen_urls:
         return True
@@ -143,7 +170,6 @@ def search_wikipedia(
 def search_bing(
     query: str,
     num_results: int = 5,
-    allow_pdf: bool = False,
     excluded_urls: set[str] | None = None,
     tag: str = "",
     mkt: str = "id-ID",
@@ -187,7 +213,7 @@ def search_bing(
 
         raw_href = anchor.get("href") or ""
         url = decode_bing_url(raw_href)
-        if should_skip_url(url, allow_pdf, excluded_urls, seen_urls):
+        if should_skip_url(url, excluded_urls, seen_urls):
             continue
 
         title = re.sub(r"\s+", " ", anchor.get_text(" ", strip=True)).strip()
@@ -309,10 +335,9 @@ def search_google_browser(
     query: str,
     num_results: int = 5,
     headless: bool = True,
-    allow_pdf: bool = False,
     excluded_urls: set[str] | None = None,
     tag: str = "",
-    engine: str = "playwright-chrome",
+    engine: str = "cloakbrowser",
 ) -> list[dict[str, str]]:
     """Search Google via Playwright Chrome/Chromium or CloakBrowser."""
     excluded_urls = excluded_urls or set()
@@ -373,7 +398,11 @@ def search_google_browser(
             raw_href = meta.get("href", "")
             if not raw_href:
                 continue
-            if not allow_pdf and ("| PDF" in meta.get("title", "") or "| PPTX" in meta.get("title", "")):
+            title_lower = meta.get("title", "").lower()
+            cite_lower = meta.get("cite", "").lower()
+            if any(m in title_lower for m in NON_TEXT_TITLE_MARKERS):
+                continue
+            if any(h in cite_lower for h in NON_TEXT_HOSTS):
                 continue
 
             href = resolve_google_href(raw_href, page)
@@ -405,7 +434,7 @@ def search_google_browser(
 
             if "google.com/goto" in href:
                 continue
-            if should_skip_url(href, allow_pdf, excluded_urls, seen_urls):
+            if should_skip_url(href, excluded_urls, seen_urls):
                 continue
 
             seen_urls.add(href)
@@ -480,7 +509,6 @@ def main() -> int:
     parser.add_argument("--num-results", type=int, default=5, help="Max new results to collect")
     parser.add_argument("--manifest", default=None, help="Optional path to sources_manifest.json to skip rejected/existing URLs")
     parser.add_argument("--append", action="store_true", help="Append and deduplicate into existing search_results.json")
-    parser.add_argument("--allow-pdf", action="store_true", help="Include .pdf URLs in results")
     parser.add_argument(
         "--engine",
         choices=["cloakbrowser", "wikipedia", "bing", "playwright-chrome", "playwright-chromium"],
@@ -508,7 +536,6 @@ def main() -> int:
             results = search_bing(
                 query=args.query,
                 num_results=args.num_results,
-                allow_pdf=args.allow_pdf,
                 excluded_urls=excluded,
                 tag=args.tag,
                 mkt=args.mkt,
@@ -518,7 +545,6 @@ def main() -> int:
                 query=args.query,
                 num_results=args.num_results,
                 headless=not args.headed,
-                allow_pdf=args.allow_pdf,
                 excluded_urls=excluded,
                 tag=args.tag,
                 engine=args.engine,

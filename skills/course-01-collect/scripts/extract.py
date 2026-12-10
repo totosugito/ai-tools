@@ -18,6 +18,30 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
+NON_TEXT_EXTENSIONS = (
+    ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".odt", ".odp", ".ods",
+    ".rtf", ".epub", ".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac", ".mp4", ".mov",
+    ".avi", ".mkv", ".webm", ".wmv", ".flv", ".zip", ".rar", ".7z", ".tar", ".gz",
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico",
+)
+
+NON_TEXT_HOSTS = (
+    "youtube.com", "youtu.be", "tiktok.com", "spotify.com", "soundcloud.com",
+    "vimeo.com", "dailymotion.com", "slideshare.net", "scribd.com",
+)
+
+
+def is_non_text_url(url: str) -> bool:
+    """Return True if URL points to a binary/media file or non-article host."""
+    parsed = urlparse(url)
+    path_lower = parsed.path.lower()
+    host_lower = parsed.netloc.lower()
+    if any(path_lower.endswith(ext) for ext in NON_TEXT_EXTENSIONS):
+        return True
+    if any(host_lower == h or host_lower.endswith("." + h) for h in NON_TEXT_HOSTS):
+        return True
+    return False
+
 
 class SimpleHTMLToMarkdown(HTMLParser):
     """Lightweight stdlib HTML-to-Markdown fallback when markdownify is unavailable."""
@@ -121,17 +145,43 @@ class SimpleHTMLToMarkdown(HTMLParser):
         return re.sub(r"\n{3,}", "\n\n", raw).strip()
 
 
-def html_to_markdown(html_content: str) -> str:
+FOOTER_SECTION_MARKERS = (
+    "referensi",
+    "pranala luar",
+    "lihat pula",
+    "catatan kaki",
+    "catatan",
+    "daftar pustaka",
+    "bacaan lanjutan",
+    "pustaka",
+)
+
+
+def trim_encyclopedia_footer(md_text: str) -> str:
+    """Trim trailing Wikipedia-style Reference/External-Links sections to save tokens."""
+    lines = md_text.splitlines()
+    for idx, line in enumerate(lines):
+        m = re.match(r"^#{1,3}\s+\*{0,2}(.+?)\*{0,2}\s*$", line.strip())
+        if not m:
+            continue
+        heading = re.sub(r"\s+", " ", m.group(1)).strip().lower()
+        if heading in FOOTER_SECTION_MARKERS and idx > 10:
+            return "\n".join(lines[:idx]).strip()
+    return md_text
+
+
+def html_to_markdown(html_content: str, trim_footer: bool = True) -> str:
     """Convert extracted article HTML to Markdown using markdownify or stdlib fallback."""
     try:
         import markdownify
 
-        return markdownify.markdownify(html_content, heading_style="ATX").strip()
+        md = markdownify.markdownify(html_content, heading_style="ATX").strip()
     except ImportError:
         parser = SimpleHTMLToMarkdown()
         parser.feed(html_content)
         parser.close()
-        return parser.get_markdown()
+        md = parser.get_markdown()
+    return trim_encyclopedia_footer(md) if trim_footer else md
 
 
 def load_readability(cache_path: str | None = None) -> str:
@@ -169,9 +219,10 @@ def download_and_rewrite_images(
     images_dir: str,
     article_idx: int,
     max_images: int = 8,
+    max_image_bytes: int = 2 * 1024 * 1024,
     rate_limited_hosts: set[str] | None = None,
 ) -> str:
-    """Download images via BeautifulSoup (handling data-src, 429 circuit-breaker, and cap)."""
+    """Download images via BeautifulSoup (handling data-src, 429 circuit-breaker, size cap, and count cap)."""
     os.makedirs(images_dir, exist_ok=True)
     soup = BeautifulSoup(html_content, "html.parser")
     rate_limited_hosts = rate_limited_hosts if rate_limited_hosts is not None else set()
@@ -204,8 +255,17 @@ def download_and_rewrite_images(
             ua = "CourseCollectorSkill/1.0 (educational local archive)" if "wikimedia.org" in parsed.netloc else USER_AGENT
             try:
                 req = urllib.request.Request(abs_url, headers={"User-Agent": ua})
-                with urllib.request.urlopen(req, timeout=8) as resp, open(img_filepath, "wb") as f_out:
-                    f_out.write(resp.read())
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    content_len = resp.headers.get("Content-Length")
+                    if content_len and int(content_len) > max_image_bytes:
+                        print(f"  [!] Skipping oversized image ({content_len} bytes): {abs_url}")
+                        continue
+                    data = resp.read(max_image_bytes + 1)
+                    if len(data) > max_image_bytes:
+                        print(f"  [!] Skipping oversized image (>{max_image_bytes} bytes): {abs_url}")
+                        continue
+                    with open(img_filepath, "wb") as f_out:
+                        f_out.write(data)
                 downloaded_count += 1
             except urllib.error.HTTPError as e:
                 if e.code == 429:
@@ -344,6 +404,7 @@ def extract_articles(
     default_query: str = "",
     default_tag: str = "",
     min_chars: int = 200,
+    trim_footer: bool = True,
 ) -> list[str]:
     """Extract clean Markdown articles into <output_dir>/articles/."""
     items = load_input_items(
@@ -382,13 +443,18 @@ def extract_articles(
             if url in already_extracted:
                 print(f"Skipping already extracted URL: {url}")
                 continue
-            if urlparse(url).path.lower().endswith((".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp")):
-                print(f"Skipping binary file URL: {url}")
+            if is_non_text_url(url):
+                print(f"Skipping non-text URL: {url}")
                 continue
 
             print(f"Extracting [{article_idx:02d}]: {url}")
             try:
-                page.goto(url, timeout=30000, wait_until="domcontentloaded")
+                resp = page.goto(url, timeout=30000, wait_until="domcontentloaded")
+                if resp is not None:
+                    ctype = (resp.headers.get("content-type") or "").lower()
+                    if ctype and not ("text/html" in ctype or "application/xhtml" in ctype or "text/plain" in ctype):
+                        print(f"  [!] Skipping non-HTML content-type '{ctype}': {url}")
+                        continue
                 if "google.com/goto" in (page.url or ""):
                     try:
                         page.wait_for_url(lambda u: "google.com/goto" not in u, timeout=10000)
@@ -400,6 +466,9 @@ def extract_articles(
                     pass
                 time.sleep(1.0)
                 resolved_url = page.url or url
+                if is_non_text_url(resolved_url):
+                    print(f"Skipping non-text resolved URL: {resolved_url}")
+                    continue
                 if resolved_url in rejected_urls:
                     print(f"Skipping rejected resolved URL: {resolved_url}")
                     continue
@@ -447,7 +516,7 @@ def extract_articles(
                         rate_limited_hosts=rate_limited_hosts,
                     )
 
-                md_text = html_to_markdown(html_content)
+                md_text = html_to_markdown(html_content, trim_footer=trim_footer)
                 if len(md_text.strip()) < min_chars:
                     print(f"  [!] Extracted content too short ({len(md_text.strip())} chars) from {resolved_url}; skipping.")
                     continue
@@ -518,6 +587,7 @@ def main() -> int:
     parser.add_argument("--min-chars", type=int, default=200, help="Skip articles shorter than N characters (default: 200)")
     parser.add_argument("--max-images", type=int, default=8, help="Max images to download per article (default: 8)")
     parser.add_argument("--no-images", action="store_false", dest="download_images", default=True, help="Skip downloading images")
+    parser.add_argument("--keep-footer", action="store_false", dest="trim_footer", default=True, help="Keep trailing Referensi/Pranala luar sections")
     parser.add_argument("--readability-cache", default=None, help="Custom cache file path for Readability.js")
     parser.add_argument(
         "--engine",
@@ -544,6 +614,7 @@ def main() -> int:
         default_query=args.query,
         default_tag=args.tag,
         min_chars=args.min_chars,
+        trim_footer=args.trim_footer,
     )
     return 0
 

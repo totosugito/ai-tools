@@ -35,14 +35,17 @@ Skill ini menjalankan **Tahap 2** dari pipeline pembuatan course: menyusun bahan
      - `learning_objective`: kemampuan yang dicapai setelah mempelajari sub-bab ini.
      - `key_points`: poin konsep inti yang **tervalidasi oleh sumber** (bukan mengarang di luar cakupan).
      - `source_refs`: daftar `file_path` relatif terhadap `<course_dir>` yang benar-benar relevan untuk sub-bab ini.
-     - `source_citations`: daftar metadata sitasi (`id`, `title`, `url`, `file_path`) yang disalin langsung dari `sources_manifest.json` agar sumber rujukan tetap lengkap sampai ke tahap penulisan modul.
+     - `source_citations`: daftar metadata sitasi (`id`, `title`, `url`, `file_path`, plus opsional `line_range` dan `focus_sections` untuk file besar seperti Wikipedia agar tahap berikutnya cukup membaca bagian relevan tanpa boros token) yang disalin langsung dari `sources_manifest.json`.
      - `coverage_status`: `"sufficient"` jika bahan sumber sudah memadai untuk membuat konten sesuai jenjang target, atau `"needs_more_sources"` jika informasi penting masih kurang/terlalu dangkal.
      - `missing_topics` *(opsional, wajib diisi jika `coverage_status == "needs_more_sources"`)*: daftar poin/topik spesifik yang bahannya masih kurang agar mudah dicari ulang.
      - `coverage_note`: catatan kecukupan materi atau batasan kedalaman untuk tahap penulisan konten nanti.
 2. **Aturan Kelengkapan Bahan (Loop Balik ke `course-01-collect`)**:
    - Jika ada bab atau sub-bab yang `coverage_status`-nya `"needs_more_sources"` (informasi kurang lengkap atau tidak ada `source_refs` yang memadai), **jangan memaksakan mengisi materi dari asumsi/ingatan semata**.
    - Catat secara eksplisit di `outline.md` pada bagian **Celah Sumber / Perlu Tambah Bahan**, lalu tawarkan atau jalankan ulang **Step 1 (`course-01-collect`)** khusus untuk sub-bab/topik di `missing_topics` tersebut. Setelah sumber baru dikurasi (`approved`), perbarui `outline.json` (`source_refs` & `coverage_status`).
-3. Validasi struktur JSON agar sesuai dengan `references/outline_schema.json` (semua field wajib terisi, `order` berurutan dari 1, setiap `source_refs` menunjuk ke file yang benar-benar ada).
+3. Validasi struktur JSON dengan menjalankan script validator (ganti `<SKILL_DIR>` dengan path absolut skill ini):
+   ```bash
+   python3 <SKILL_DIR>/scripts/validate_outline.py --course-dir "<course_dir>"
+   ```
 
 ### Langkah 3: Simpan Output & Review User
 1. Simpan `<course_dir>/outline.json`.

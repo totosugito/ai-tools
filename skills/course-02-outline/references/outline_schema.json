@@ -84,7 +84,9 @@
                       "id": { "type": "string" },
                       "title": { "type": "string" },
                       "url": { "type": "string" },
-                      "file_path": { "type": "string" }
+                      "file_path": { "type": "string" },
+                      "line_range": { "type": "string" },
+                      "focus_sections": { "type": "string" }
                     }
                   }
                 },

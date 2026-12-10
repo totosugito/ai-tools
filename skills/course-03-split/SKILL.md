@@ -33,7 +33,8 @@ Skill ini menjalankan **Tahap 3** dari pipeline pembuatan course: mengubah `<cou
 
 ### Langkah 2: Susun `course_plan.json`
 Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json):
-1. Untuk setiap unit, tentukan:
+1. Di level root `course_plan.json`, salin `course_title`, `topic`, `target_level`, dan **`scope_boundaries`** (`included` dan `excluded`) dari `outline.json` (serta `fact_corrections` jika ada koreksi fakta antar-sumber). Ini membuat `course_plan.json` bersifat *self-contained* sehingga tahap `course-04-*` tidak perlu membaca ulang `outline.json`.
+2. Untuk setiap unit, tentukan:
    - `unit_id`: ID unik berurutan (mis. `u_01_01_01` untuk Bab 1, Sub-bab 1, Unit 1).
    - `chapter_id`, `sub_chapter_id`, `order` (urutan unit dalam sub-bab).
    - `type`: `TIPE_TEXT` | `TIPE_VIDEO` | `TIPE_SOAL` (atau tipe kustom yang disepakati).
@@ -44,13 +45,16 @@ Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json):
      - `TIPE_VIDEO`: `{"target_duration_sec": 90, "visual_focus": "..."}`
      - `TIPE_SOAL`: `{"example_count": 2, "exercise_count": 5, "question_types": ["pilihan_ganda", "isian"], "include_solutions": true}`
    - `source_files`: salinan `source_refs` dari sub-bab terkait (relatif terhadap `<course_dir>`).
-   - `source_citations`: salinan metadata sitasi (`id`, `title`, `url`, `file_path`) dari `outline.json` / `sources_manifest.json` agar setiap modul konten yang dihasilkan nanti wajib mencantumkan daftar referensi sumber aslinya.
+   - `source_citations`: salinan metadata sitasi (`id`, `title`, `url`, `file_path`, termasuk `line_range` dan `focus_sections` bila ada) dari `outline.json` / `sources_manifest.json` agar setiap modul konten yang dihasilkan nanti mencantumkan daftar referensi sumber aslinya sekaligus hemat token saat membaca file besar.
    - `suggested_skill`: nama skill target yang nanti mengeksekusi (mis. `course-04-text`, `course-04-video`, `course-04-soal`).
    - `output_path`: path relatif yang deterministik di bawah `content/`, misalnya:
      `content/01_<chapter_slug>/01_<sub_slug>/01_materi.md`
      `content/01_<chapter_slug>/01_<sub_slug>/02_soal.md`
    - `status`: `"planned"`
-2. Pastikan setiap `source_files` yang tercantum benar-benar ada di `<course_dir>`, dan tidak ada `unit_id` atau `output_path` yang duplikat.
+3. Validasi `course_plan.json` dengan menjalankan script validator (ganti `<SKILL_DIR>` dengan path absolut skill ini):
+   ```bash
+   python3 <SKILL_DIR>/scripts/validate_plan.py --course-dir "<course_dir>"
+   ```
 
 ### Langkah 3: Simpan Output & Review Komposisi
 1. Simpan `<course_dir>/course_plan.json`.

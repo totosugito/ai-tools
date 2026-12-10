@@ -1,0 +1,150 @@
+import argparse
+import json
+import os
+import re
+import sys
+
+
+def load_json(path: str) -> dict:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def validate_plan(course_dir: str, schema_path: str | None = None, warn_kb: int = 50) -> list[str]:
+    plan_path = os.path.join(course_dir, "course_plan.json")
+    manifest_path = os.path.join(course_dir, "sources_manifest.json")
+    outline_path = os.path.join(course_dir, "outline.json")
+
+    if not os.path.exists(plan_path):
+        raise FileNotFoundError(f"course_plan.json not found in {course_dir}")
+
+    plan = load_json(plan_path)
+
+    if schema_path is None:
+        schema_path = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "references", "plan_schema.json")
+        )
+    if os.path.exists(schema_path):
+        schema = load_json(schema_path)
+        try:
+            import jsonschema
+
+            jsonschema.validate(instance=plan, schema=schema)
+        except ImportError:
+            pass
+
+    for key in ("course_title", "topic", "target_level", "scope_boundaries", "units"):
+        if not plan.get(key):
+            raise ValueError(f"Missing or empty required field: {key}")
+
+    sb = plan["scope_boundaries"]
+    if not isinstance(sb.get("included"), list) or not isinstance(sb.get("excluded"), list):
+        raise ValueError("scope_boundaries must contain 'included' and 'excluded' lists")
+
+    approved_paths: set[str] | None = None
+    rejected_paths: set[str] = set()
+    if os.path.exists(manifest_path):
+        manifest = load_json(manifest_path)
+        approved_paths = set()
+        for src in manifest.get("sources", []):
+            fp = src.get("file_path")
+            if not fp:
+                continue
+            if src.get("status") == "approved":
+                approved_paths.add(fp)
+            elif src.get("status") == "rejected":
+                rejected_paths.add(fp)
+
+    valid_subs: set[tuple[str, str]] | None = None
+    if os.path.exists(outline_path):
+        outline = load_json(outline_path)
+        valid_subs = set()
+        for ch in outline.get("chapters", []):
+            for sub in ch.get("sub_chapters", []):
+                valid_subs.add((ch["chapter_id"], sub["sub_chapter_id"]))
+
+    seen_ids: set[str] = set()
+    seen_paths: set[str] = set()
+    warnings: list[str] = []
+    type_counts: dict[str, int] = {}
+
+    for u in plan["units"]:
+        uid = u.get("unit_id", "")
+        if not uid:
+            raise ValueError("Unit missing unit_id")
+        if uid in seen_ids:
+            raise ValueError(f"Duplicate unit_id: {uid}")
+        seen_ids.add(uid)
+
+        out_path = u.get("output_path", "")
+        if not out_path:
+            raise ValueError(f"Unit {uid} missing output_path")
+        if out_path in seen_paths:
+            raise ValueError(f"Duplicate output_path: {out_path}")
+        seen_paths.add(out_path)
+
+        utype = u.get("type", "")
+        if not re.match(r"^TIPE_[A-Z0-9_]+$", utype):
+            raise ValueError(f"Unit {uid} invalid type '{utype}' (expected TIPE_*)")
+        type_counts[utype] = type_counts.get(utype, 0) + 1
+
+        if u.get("status") not in ("planned", "in_progress", "done", "skipped"):
+            raise ValueError(f"Unit {uid} invalid status '{u.get('status')}'")
+
+        if valid_subs is not None:
+            pair = (u.get("chapter_id", ""), u.get("sub_chapter_id", ""))
+            if pair not in valid_subs:
+                raise ValueError(f"Unit {uid} references unknown (chapter_id, sub_chapter_id): {pair}")
+
+        sfiles = u.get("source_files", [])
+        if not sfiles:
+            raise ValueError(f"Unit {uid} has empty source_files")
+        for sf in sfiles:
+            full = os.path.join(course_dir, sf)
+            if not os.path.exists(full):
+                raise FileNotFoundError(f"Missing source_file in {uid}: {full}")
+            if sf in rejected_paths:
+                raise ValueError(f"Rejected source used in {uid}: {sf}")
+            if approved_paths is not None and sf not in approved_paths:
+                raise ValueError(f"Unapproved source used in {uid}: {sf}")
+
+        citations = u.get("source_citations", [])
+        cit_by_path = {c.get("file_path"): c for c in citations}
+        for sf in sfiles:
+            cit = cit_by_path.get(sf)
+            if not cit:
+                warnings.append(f"{uid}: source_file '{sf}' missing from source_citations")
+                continue
+            lr = cit.get("line_range", "")
+            if lr and not re.match(r"^\d+-\d+$", lr):
+                raise ValueError(f"{uid}: invalid line_range '{lr}' for {sf}")
+            size_kb = os.path.getsize(os.path.join(course_dir, sf)) / 1024
+            if size_kb > warn_kb and not lr:
+                warnings.append(
+                    f"{uid}: '{sf}' is {size_kb:.0f} KB without line_range (add line_range to save tokens in step 4)"
+                )
+
+    summary = ", ".join(f"{k}={v}" for k, v in sorted(type_counts.items()))
+    print(f"Plan OK: {len(plan['units'])} units validated ({summary}).")
+    for w in warnings:
+        print(f"WARNING: {w}")
+    return warnings
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate <course_dir>/course_plan.json against schema and outline.")
+    parser.add_argument("--course-dir", required=True, help="Course directory containing course_plan.json")
+    parser.add_argument("--schema", default=None, help="Optional custom path to plan_schema.json")
+    parser.add_argument("--warn-kb", type=int, default=50, help="Warn if cited file exceeds N KB without line_range")
+    args = parser.parse_args()
+
+    try:
+        validate_plan(args.course_dir, schema_path=args.schema, warn_kb=args.warn_kb)
+        return 0
+    except Exception as e:
+        print(f"Validation FAILED: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

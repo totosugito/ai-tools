@@ -12,6 +12,11 @@ Skill ini menjalankan **Tahap 1** dari pipeline pembuatan course: mengumpulkan b
 2. **Lokasi folder output** (`<course_dir>`), sesuai permintaan user (mis. `./courses/pembagian_kelas_hewan/`).
 3. **Sumber lokal (opsional)**: path file atau folder modul/catatan yang sudah ada.
 
+## Kebijakan Sumber Eksternal (Text-Only)
+- Untuk referensi dari luar (internet), **hanya ambil artikel web berbasis teks (`text/html` → Markdown)**.
+- **Jangan mendownload** file PDF, PPT/PPTX, DOC/DOCX, audio, video, atau arsip, serta lewati platform media/slide (`YouTube`, `TikTok`, `Spotify`, `SlideShare`, `Scribd`, dll.) agar tidak memicu file besar, timeout, atau kegagalan parsing.
+- *(Catatan: tipe `TIPE_VIDEO` dan `TIPE_SOAL` pada course nantinya dibuat oleh skill internal dari bahan teks lokal yang sudah terkumpul, bukan dari mengunduh video/audio eksternal.)*
+
 ## Struktur Output di `<course_dir>`
 ```text
 <course_dir>/
