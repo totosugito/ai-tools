@@ -1,0 +1,116 @@
+---
+name: course-01-collect
+description: Mengumpulkan dan mengkurasi bahan ajar (lokal + online) untuk topik course tertentu ke folder target pilihan user sebelum disusun menjadi outline. Gunakan saat memulai pembuatan course baru dari topik atau modul lokal, atau saat mengganti/menambah referensi yang di luar cakupan.
+---
+
+# Course 01: Collect & Curate Sources
+
+Skill ini menjalankan **Tahap 1** dari pipeline pembuatan course: mengumpulkan bahan lokal dan referensi web ke direktori target pilihan user, lalu menyiapkan daftar kurasi agar materi yang *out-of-scope* dapat dihapus atau diganti sebelum dirangkum menjadi struktur course.
+
+## Input yang Dibutuhkan
+1. **Topik course** (mis. `"pembagian kelas hewan"`).
+2. **Lokasi folder output** (`<course_dir>`), sesuai permintaan user (mis. `./courses/pembagian_kelas_hewan/`).
+3. **Sumber lokal (opsional)**: path file atau folder modul/catatan yang sudah ada.
+
+## Struktur Output di `<course_dir>`
+```text
+<course_dir>/
+├── sources/
+│   ├── local/                  # Salinan atau indeks bahan lokal (jika ada)
+│   └── web/
+│       ├── search_results.json
+│       ├── articles/           # article_01.md, article_02.md, ...
+│       └── articles/images/    # Gambar terunduh
+├── sources_manifest.json       # Daftar seluruh sumber + status kurasi + rejected_urls
+└── sources_review.md           # Ringkasan mudah-dibaca untuk kurasi user
+```
+
+---
+
+## Alur Kerja
+
+### Langkah 1: Cek & Baca Data Lokal Terlebih Dahulu
+1. Pastikan `<course_dir>/sources/local` dan `<course_dir>/sources/web` tersedia.
+2. Jika user memberikan sumber lokal (atau sudah ada file di `<course_dir>/sources/local/`):
+   - Catat/salin atau referensikan ke `sources_manifest.json` dengan `type: "local"` dan `status: "approved"` (kecuali user meminta lain).
+   - **Baca isi materi lokal** untuk mengidentifikasi:
+     - **Jenjang / target audiens** (SD, SMP, SMA, Mahasiswa, Umum).
+     - **Batas cakupan (`scope`)**: apa yang termasuk dan apa yang di luar cakupan.
+     - **Sub-topik yang sudah tercakup** vs **celah (*gap*)** yang perlu dilengkapi dari internet.
+3. Jika **tidak ada data lokal**:
+   - Jika jenjang/target audiens atau batas cakupan belum disebutkan user, **tanyakan singkat** terlebih dahulu (mis. *"Materi ini ditujukan untuk jenjang apa dan fokus ke cakupan mana?"*) sebelum melakukan pencarian luas.
+
+### Langkah 2: Rumuskan Topik & Sub-Topik Pencarian Terbaik
+1. Jika istilah topik user kurang presisi secara akademis/kurikulum (mis. *"Jenis makhluk hidup"*), klarifikasi atau normalisasikan ke istilah kurikulum yang tepat (mis. **Klasifikasi Makhluk Hidup — Sistem 5 Kingdom: Monera, Protista, Fungi, Plantae, Animalia**) dan catat penyesuaian ini di laporan kurasi.
+2. Berdasarkan hasil Langkah 1, turunkan **3–6 query pencarian terarah** yang sesuai dengan jenjang dan cakupan (jangan hanya 1 query mentah jika topiknya luas).
+   - Jika tidak ada bahan lokal sama sekali dan sub-topik belum pasti, lakukan **1 query survei** terlebih dahulu untuk melihat pembagian sub-topik umum dari hasil pencarian (`title` + `snippet`), baru turunkan query terarah per sub-topik.
+3. Tetapkan jumlah hasil yang wajar (`--num-results`, mis. `3`–`5` per query) agar tidak menumpuk duplikat.
+
+### Langkah 3: Search & Download ke Lokal
+Gunakan script standalone di folder `scripts/` milik skill ini (ganti `<SKILL_DIR>` dengan path absolut folder skill ini):
+
+1. **Jalankan Search**:
+   - **Opsi A (Disarankan bila agent punya tool web search bawaan seperti `search_web`)**: Gunakan tool pencarian bawaan agent untuk mencari referensi pendidikan yang bersih per sub-topik, lalu kumpulkan URL-nya untuk langsung diekstrak dengan `extract.py --urls ...`.
+   - **Opsi B (Script CLI mandiri)**:
+     ```bash
+     python3 <SKILL_DIR>/scripts/search.py \
+       --output-dir "<course_dir>/sources/web" \
+       --query "<query sub-topik>" \
+       --tag "<label_sub_topik>" \
+       --num-results 5 \
+       --manifest "<course_dir>/sources_manifest.json" \
+       --append
+     ```
+     - Default engine memakai `cloakbrowser` (`--engine cloakbrowser`, disarankan dengan CloakBrowser 0.8.0+ yang sudah terdaftar via `python3 -m cloakbrowser login <key>`). Tersedia juga `--engine wikipedia` (API resmi bebas anti-bot), `--engine bing`, `playwright-chrome`, atau `playwright-chromium`.
+     - Gunakan `--append` saat menjalankan beberapa query sub-topik untuk 1 course agar hasil terkumpul dan ter-deduplikasi dalam `search_results.json`.
+     - Catatan: CloakBrowser free tier membatasi 1 sesi browser konkuren — jalankan `search.py` dan `extract.py` secara berurutan, jangan paralel.
+     - Jika mesin pencari menampilkan halaman verifikasi/CAPTCHA, **berhenti segera** dan laporkan kepada user (jangan mencoba melewati verifikasi secara otomatis).
+
+2. **Saring Hasil Search Sebelum Scrape**:
+   - Baca `<course_dir>/sources/web/search_results.json` (atau daftar URL dari Opsi A).
+   - Periksa `title`, `display_url`, dan `snippet` tiap URL. Jika ada URL yang jelas di luar cakupan atau salah jenjang, catat URL tersebut ke `rejected_urls` di `sources_manifest.json` dan **jangan di-extract**.
+
+3. **Jalankan Extract**:
+   ```bash
+   # Dari search_results.json:
+   python3 <SKILL_DIR>/scripts/extract.py \
+     --input "<course_dir>/sources/web/search_results.json" \
+     --output-dir "<course_dir>/sources/web" \
+     --manifest "<course_dir>/sources_manifest.json" \
+     --urls <daftar_url_terpilih>
+
+   # Atau langsung dari URL hasil search_web:
+   python3 <SKILL_DIR>/scripts/extract.py \
+     --output-dir "<course_dir>/sources/web" \
+     --manifest "<course_dir>/sources_manifest.json" \
+     --query "<query>" --tag "<tag>" \
+     --urls <url_1> <url_2>
+   ```
+   - Default engine extract memakai `cloakbrowser` dan `Readability.js`.
+   - Jika `markdownify` belum terpasang di Python aktif, parser Markdown bawaan (termasuk tabel) di `extract.py` akan berjalan otomatis sebagai fallback.
+
+### Langkah 4: Susun Daftar Kurasi (`sources_manifest.json` & `sources_review.md`)
+1. Baca secara ringkas setiap artikel hasil extract di `<course_dir>/sources/web/articles/`.
+2. Lengkapi setiap entri di `sources_manifest.json` dengan:
+   - `id`, `type` (`"local"` | `"web"`), `title`, `url` (jika web), `file_path` (relatif terhadap `<course_dir>`), `tag`
+   - `summary`: ringkasan 2–3 kalimat isi sumber
+   - `scope_check`: `"in_scope"` | `"partial"` | `"out_of_scope_suspect"` beserta catatan singkat (mis. *"terlalu mendalam / level universitas"*)
+   - `status`: `"pending_review"` untuk sumber web baru (atau `"approved"` untuk sumber lokal yang dikonfirmasi).
+3. Tulis `<course_dir>/sources_review.md` berupa tabel/ringkasan yang mudah dibaca manusia.
+
+### Langkah 5: Berhenti untuk Kurasi User
+**WAJIB berhenti di tahap ini sebelum masuk ke `course-02-outline`.**
+Tampilkan ringkasan `sources_review.md` kepada user dan tanyakan:
+1. Sumber web mana yang **disetujui** (`approved`)?
+2. Sumber mana yang harus **dihapus/ditolak** (`rejected` — simpan URL-nya di `rejected_urls` pada `sources_manifest.json` agar tidak terunduh ulang)?
+3. Apakah perlu **search ulang / tambah query** untuk sub-topik yang masih kosong?
+
+Jika user meminta mengganti atau menambah sumber, ulangi Langkah 2–4 hanya untuk bagian yang kurang tersebut.
+
+---
+
+## Mode Tambahan: Pengisian Celah dari Tahap Berikutnya (*Incremental Re-Collect*)
+Skill ini dapat dipanggil ulang kapan saja ketika `course-02-outline` atau `course-03-split` mendeteksi bahwa informasi untuk bab/sub-bab tertentu masih kurang lengkap:
+1. Terima daftar `missing_topics` / sub-bab yang bahannya kurang beserta `<course_dir>`.
+2. Jalankan Langkah 2–4 **hanya untuk query spesifik sub-bab tersebut** dengan tetap memakai `--append` pada `search.py` dan `--manifest "<course_dir>/sources_manifest.json"` pada `search.py` & `extract.py` (URL yang sudah ada atau `rejected` otomatis dilewati, dan nomor file `article_XX.md` otomatis berlanjut).
+3. Minta kurasi user hanya untuk sumber baru yang ditambahkan (`pending_review` → `approved` / `rejected`), lalu kembalikan ke `course-02-outline` untuk memperbarui `source_refs` dan `coverage_status`.

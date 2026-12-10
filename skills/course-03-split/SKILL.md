@@ -1,0 +1,58 @@
+---
+name: course-03-split
+description: Memecah struktur course yang sudah disetujui (outline.json dari course-02-outline) menjadi daftar unit bertipe seperti TIPE_TEXT, TIPE_VIDEO, dan TIPE_SOAL dalam course_plan.json. Gunakan setelah outline.json disetujui atau saat ingin mengubah komposisi tipe konten course.
+---
+
+# Course 03: Split Course into Typed Units
+
+Skill ini menjalankan **Tahap 3** dari pipeline pembuatan course: mengubah `<course_dir>/outline.json` menjadi rencana kerja terperinci per unit konten (`course_plan.json` dan `course_plan.md`) agar tiap unit dapat dikerjakan secara terpisah dan hemat token oleh skill spesialis pada tahap selanjutnya.
+
+## Prasyarat Input
+- `<course_dir>/outline.json` yang sudah disetujui dari `course-02-outline`.
+
+## Tipe Unit Standar
+- `TIPE_TEXT`: Materi bacaan, penjelasan konsep, ringkasan, tabel perbandingan, atau catatan penting.
+- `TIPE_VIDEO`: Konsep/skrip/aset video pembelajaran (dipakai bila sub-bab memang cocok dijelaskan secara visual atau diminta user).
+- `TIPE_SOAL`: Contoh soal beserta pembahasan dan/atau latihan soal beserta kunci jawaban.
+- Tipe tambahan lain (mis. `TIPE_ILUSTRASI`, `TIPE_KUIS`) boleh ditambahkan jika diminta user selama tetap konsisten di `course_plan.json`.
+
+---
+
+## Alur Kerja
+
+### Langkah 1: Baca `outline.json`, Cek Kelengkapan Bahan, & Tentukan Strategi Pemecahan
+1. Baca `<course_dir>/outline.json` (perhatikan `target_level`, `scope_boundaries`, `chapters`, `sub_chapters`, `source_refs`, dan `coverage_status` / `coverage_note`).
+2. **Aturan Kelengkapan Bahan (Loop Balik ke `course-01-collect`)**:
+   - Periksa apakah ada sub-bab dengan `coverage_status == "needs_more_sources"`, `source_refs` kosong, atau bahan sumbernya belum cukup untuk membuat unit yang direncanakan (mis. belum ada bahan untuk contoh/ciri detail).
+   - Jika ada kekurangan bahan, **beri tahu user dengan daftar sub-bab & `missing_topics`-nya**, lalu tawarkan untuk menjalankan ulang **Step 1 (`course-01-collect`)** dan memperbarui `outline.json` terlebih dahulu sebelum unit tersebut diproduksi di tahap berikutnya.
+3. Jika user memiliki preferensi komposisi (mis. *"setiap sub-bab harus punya teks dan latihan soal, tapi video cukup di bab ringkasan saja"* atau *"belum usah pakai video"*), ikuti preferensi tersebut.
+4. Jika tidak ada preferensi khusus, terapkan heuristik pedagogis yang masuk akal:
+   - Setiap sub-bab umumnya memiliki minimal 1 `TIPE_TEXT`.
+   - Tambahkan `TIPE_SOAL` per sub-bab (untuk contoh + latihan pendek) atau per akhir bab (untuk evaluasi bab).
+   - Tambahkan `TIPE_VIDEO` hanya pada sub-bab yang benar-benar diuntungkan oleh visualisasi/animasi/alur proses, bukan memaksakan video di semua sub-bab jika tidak relevan.
+
+### Langkah 2: Susun `course_plan.json`
+Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json):
+1. Untuk setiap unit, tentukan:
+   - `unit_id`: ID unik berurutan (mis. `u_01_01_01` untuk Bab 1, Sub-bab 1, Unit 1).
+   - `chapter_id`, `sub_chapter_id`, `order` (urutan unit dalam sub-bab).
+   - `type`: `TIPE_TEXT` | `TIPE_VIDEO` | `TIPE_SOAL` (atau tipe kustom yang disepakati).
+   - `title`: judul jelas untuk unit tersebut.
+   - `brief`: instruksi spesifik tentang apa yang harus dibuat **dan batasan agar tetap di dalam `scope_boundaries`**.
+   - `params`: parameter terstruktur sesuai tipe, misalnya:
+     - `TIPE_TEXT`: `{"include_table": true, "include_summary": true, "tone": "edukatif"}`
+     - `TIPE_VIDEO`: `{"target_duration_sec": 90, "visual_focus": "..."}`
+     - `TIPE_SOAL`: `{"example_count": 2, "exercise_count": 5, "question_types": ["pilihan_ganda", "isian"], "include_solutions": true}`
+   - `source_files`: salinan `source_refs` dari sub-bab terkait (relatif terhadap `<course_dir>`).
+   - `source_citations`: salinan metadata sitasi (`id`, `title`, `url`, `file_path`) dari `outline.json` / `sources_manifest.json` agar setiap modul konten yang dihasilkan nanti wajib mencantumkan daftar referensi sumber aslinya.
+   - `suggested_skill`: nama skill target yang nanti mengeksekusi (mis. `course-04-text`, `course-04-video`, `course-04-soal`).
+   - `output_path`: path relatif yang deterministik di bawah `content/`, misalnya:
+     `content/01_<chapter_slug>/01_<sub_slug>/01_materi.md`
+     `content/01_<chapter_slug>/01_<sub_slug>/02_soal.md`
+   - `status`: `"planned"`
+2. Pastikan setiap `source_files` yang tercantum benar-benar ada di `<course_dir>`, dan tidak ada `unit_id` atau `output_path` yang duplikat.
+
+### Langkah 3: Simpan Output & Review Komposisi
+1. Simpan `<course_dir>/course_plan.json`.
+2. Simpan `<course_dir>/course_plan.md` dalam bentuk tabel per bab (`Unit ID | Sub-Bab | Tipe | Judul | Output Path | Status`) beserta ringkasan jumlah unit per tipe (`TIPE_TEXT`, `TIPE_VIDEO`, `TIPE_SOAL`).
+3. Tampilkan ringkasan `course_plan.md` ke user untuk dikonfirmasi atau disesuaikan sebelum lanjut ke skill pengisian konten (`course-04-*` / skill spesialis lainnya).
