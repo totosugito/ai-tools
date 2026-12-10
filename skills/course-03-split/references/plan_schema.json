@@ -38,6 +38,11 @@
         ],
         "properties": {
           "unit_id": { "type": "string", "minLength": 1 },
+          "scope_level": {
+            "type": "string",
+            "enum": ["sub_chapter", "chapter", "course"],
+            "default": "sub_chapter"
+          },
           "chapter_id": { "type": "string", "minLength": 1 },
           "sub_chapter_id": { "type": "string", "minLength": 1 },
           "order": { "type": "integer", "minimum": 1 },

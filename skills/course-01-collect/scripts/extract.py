@@ -221,12 +221,14 @@ def download_and_rewrite_images(
     max_images: int = 8,
     max_image_bytes: int = 2 * 1024 * 1024,
     rate_limited_hosts: set[str] | None = None,
-) -> str:
-    """Download images via BeautifulSoup (handling data-src, 429 circuit-breaker, size cap, and count cap)."""
+) -> tuple[str, list[dict[str, str]]]:
+    """Download images via BeautifulSoup and return (rewritten_html, [{file, source_url}])."""
     os.makedirs(images_dir, exist_ok=True)
     soup = BeautifulSoup(html_content, "html.parser")
     rate_limited_hosts = rate_limited_hosts if rate_limited_hosts is not None else set()
     downloaded_count = 0
+    image_refs: list[dict[str, str]] = []
+    seen_files: set[str] = set()
 
     for img in soup.find_all("img"):
         if downloaded_count >= max_images:
@@ -278,11 +280,15 @@ def download_and_rewrite_images(
                 print(f"  [!] Failed to download image {abs_url}: {e}")
                 continue
 
-        img["src"] = f"images/{img_filename}"
+        rel_img = f"images/{img_filename}"
+        img["src"] = rel_img
         if "data-src" in img.attrs:
             del img["data-src"]
+        if rel_img not in seen_files:
+            seen_files.add(rel_img)
+            image_refs.append({"file": rel_img, "source_url": abs_url})
 
-    return str(soup)
+    return str(soup), image_refs
 
 
 def load_manifest(manifest_path: str | None) -> tuple[dict, set[str], set[str]]:
@@ -506,8 +512,9 @@ def extract_articles(
                 title = (article.get("title") or item.get("title") or f"Article {article_idx}").strip()
                 html_content = article["content"]
 
+                image_refs: list[dict[str, str]] = []
                 if download_images:
-                    html_content = download_and_rewrite_images(
+                    html_content, image_refs = download_and_rewrite_images(
                         html_content,
                         resolved_url,
                         images_dir,
@@ -534,6 +541,10 @@ def extract_articles(
                     out_f.write("\n---\n\n")
                     out_f.write(md_text)
                     out_f.write("\n")
+                    if image_refs:
+                        out_f.write("\n## Sumber Gambar\n\n")
+                        for iref in image_refs:
+                            out_f.write(f"- `{iref['file']}` — {iref['source_url']}\n")
 
                 saved_files.append(filepath)
                 already_extracted.add(url)
@@ -542,20 +553,21 @@ def extract_articles(
                 if manifest_path:
                     manifest_dir = os.path.dirname(os.path.abspath(manifest_path))
                     rel_path = os.path.relpath(os.path.abspath(filepath), manifest_dir)
-                    manifest.setdefault("sources", []).append(
-                        {
-                            "id": f"web_{article_idx:02d}",
-                            "type": "web",
-                            "title": title,
-                            "url": resolved_url,
-                            "query": item.get("query", ""),
-                            "tag": item.get("tag", ""),
-                            "file_path": rel_path.replace(os.sep, "/"),
-                            "summary": item.get("snippet", ""),
-                            "scope_check": "pending",
-                            "status": "pending_review",
-                        }
-                    )
+                    entry = {
+                        "id": f"web_{article_idx:02d}",
+                        "type": "web",
+                        "title": title,
+                        "url": resolved_url,
+                        "query": item.get("query", ""),
+                        "tag": item.get("tag", ""),
+                        "file_path": rel_path.replace(os.sep, "/"),
+                        "summary": item.get("snippet", ""),
+                        "scope_check": "pending",
+                        "status": "pending_review",
+                    }
+                    if image_refs:
+                        entry["images"] = image_refs
+                    manifest.setdefault("sources", []).append(entry)
 
                 print(f"  -> Saved {filepath} ({resolved_url})")
                 article_idx += 1

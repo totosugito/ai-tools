@@ -41,10 +41,17 @@ Susun materi dalam Bahasa Indonesia yang jelas, runtut, dan sesuai `target_level
 3. **Pembahasan Materi**
    - Gunakan sub-judul (`##`, `###`), poin-poin rapi, dan penekanan istilah penting (`**istilah**`).
    - Jika `params.include_table == true`, sertakan **tabel perbandingan** yang jelas dan ringkas.
-   - Bila merujuk gambar lokal dari `sources/web/articles/images/`, pastikan file gambarnya ada dan salin/tautkan hanya gambar yang relevan (jangan menyertakan gambar iklan/ikon kecil).
-4. **Rangkuman** *(wajib bila `params.include_summary == true`)*
+   - **Dukungan Gambar (`content/images/`)**:
+     - Periksa gambar yang ada di `sources/web/articles/images/` **hanya sebagai referensi** — **jangan** memakai gambar beresolusi rendah/buram, berbahasa asing yang membingungkan, atau mengandung watermark/logo (mis. logo situs komersial).
+     - Jika sub-bab membutuhkan ilustrasi visual dan gambar referensi tidak layak, carilah gambar berlisensi bebas/gratis atau generate ilustrasi bersih (mis. via subagent `image-generator` atau skill `school-illustration-2d`).
+     - Simpan gambar terpilih ke `<course_dir>/content/images/<nama_jelas>.png` dan tautkan di Markdown sebagai `![alt deskriptif](images/<nama_jelas>.png)`.
+     - **Wajib Atribusi Gambar Eksternal:** Jika gambar berasal dari sumber luar (baik dari `sources/web/articles/images/` maupun pencarian gambar berlisensi bebas di internet), **wajib tuliskan link sumber aslinya** pada caption di bawah gambar (`*Sumber gambar: [Nama/Sumber](URL)*`) serta cantumkan di bagian **`## Referensi`**. Jika gambar dibuat sendiri secara internal (`image-generator` / `school-illustration-2d`), cantumkan keterangan `*Ilustrasi internal*`.
+4. **Standar Format Penulisan**
+   - Rumus kimia sederhana di dalam teks naratif (seperti `CO₂`, `H₂O`, `O₂`) gunakan subscript Unicode agar tampil bersih di semua Markdown viewer tanpa plugin KaTeX; gunakan LaTeX (`$...$` / `$$...$$`) hanya jika ada persamaan matematika, pecahan, atau reaksi kimia yang memang membutuhkannya, dan pastikan konsisten dalam satu dokumen.
+   - Gunakan penekanan `**istilah**` untuk konsep kunci dan `*Nama ilmiah*` bercetak miring untuk takson/spesies binomial.
+5. **Rangkuman** *(wajib bila `params.include_summary == true`)*
    - 3–5 poin inti yang mudah dihafalkan siswa.
-5. **Referensi** *(wajib bila `params.include_references != false`)*
+6. **Referensi** *(wajib bila `params.include_references != false`)*
    - Cantumkan daftar sumber rujukan dalam format `[Judul Sumber](URL)` menggunakan data asli dari `unit.source_citations`. **Dilarang mengarang atau mengubah URL.**
 
 ### Langkah 4: Tandai Status Selesai

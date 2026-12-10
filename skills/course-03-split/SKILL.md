@@ -28,15 +28,17 @@ Skill ini menjalankan **Tahap 3** dari pipeline pembuatan course: mengubah `<cou
 3. Jika user memiliki preferensi komposisi (mis. *"setiap sub-bab harus punya teks dan latihan soal, tapi video cukup di bab ringkasan saja"* atau *"belum usah pakai video"*), ikuti preferensi tersebut.
 4. Jika tidak ada preferensi khusus, terapkan heuristik pedagogis yang masuk akal:
    - Setiap sub-bab umumnya memiliki minimal 1 `TIPE_TEXT`.
-   - Tambahkan `TIPE_SOAL` per sub-bab (untuk contoh + latihan pendek) atau per akhir bab (untuk evaluasi bab).
+   - Tambahkan `TIPE_SOAL` per sub-bab (untuk contoh + latihan pendek).
+   - Tambahkan **Evaluasi Bab (`scope_level: "chapter"`)** bila satu bab memiliki beberapa sub-bab yang saling berkaitan, dan/atau **Evaluasi Akhir Course (`scope_level: "course"`)** untuk menguji pemahaman lintas bab/topik sekaligus.
    - Tambahkan `TIPE_VIDEO` hanya pada sub-bab yang benar-benar diuntungkan oleh visualisasi/animasi/alur proses, bukan memaksakan video di semua sub-bab jika tidak relevan.
 
 ### Langkah 2: Susun `course_plan.json`
 Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json):
 1. Di level root `course_plan.json`, salin `course_title`, `topic`, `target_level`, dan **`scope_boundaries`** (`included` dan `excluded`) dari `outline.json` (serta `fact_corrections` jika ada koreksi fakta antar-sumber). Ini membuat `course_plan.json` bersifat *self-contained* sehingga tahap `course-04-*` tidak perlu membaca ulang `outline.json`.
 2. Untuk setiap unit, tentukan:
-   - `unit_id`: ID unik berurutan (mis. `u_01_01_01` untuk Bab 1, Sub-bab 1, Unit 1).
-   - `chapter_id`, `sub_chapter_id`, `order` (urutan unit dalam sub-bab).
+   - `unit_id`: ID unik berurutan (mis. `u_01_01_01` untuk Bab 1, Sub-bab 1, Unit 1; `u_05_99_01` untuk Evaluasi Bab 5; `u_99_00_01` untuk Evaluasi Akhir Course).
+   - `scope_level`: `"sub_chapter"` (default) | `"chapter"` | `"course"`.
+   - `chapter_id`, `sub_chapter_id`, `order` (urutan unit dalam sub-bab; untuk evaluasi bab gunakan `sub_chapter_id: "<chapter_id>_eval"`, untuk evaluasi course gunakan `chapter_id: "ch_00"`, `sub_chapter_id: "course_eval"`).
    - `type`: `TIPE_TEXT` | `TIPE_VIDEO` | `TIPE_SOAL` (atau tipe kustom yang disepakati).
    - `title`: judul jelas untuk unit tersebut.
    - `brief`: instruksi spesifik tentang apa yang harus dibuat **dan batasan agar tetap di dalam `scope_boundaries`**.
@@ -51,6 +53,8 @@ Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json):
      - `content/01_01_TEXT_konsep_dan_sistem_5_kingdom.md`
      - `content/01_01_SOAL_konsep_dan_sistem_5_kingdom.md`
      - `content/01_01_VIDEO_konsep_dan_sistem_5_kingdom.md`
+     - Evaluasi bab: `content/<bab:02d>_99_SOAL_evaluasi_bab_<bab>.md` (tersortir di akhir bab)
+     - Evaluasi akhir course: `content/99_00_SOAL_evaluasi_akhir_course.md` (tersortir paling akhir)
    - `status`: `"planned"` (atau `"skipped"` bila user meminta menunda/mengabaikan tipe tertentu seperti video untuk sementara).
 3. Validasi `course_plan.json` dengan menjalankan script validator (ganti `<SKILL_DIR>` dengan path absolut skill ini):
    ```bash

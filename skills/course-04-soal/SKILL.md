@@ -37,7 +37,8 @@ Susun dokumen dengan struktur jelas agar siswa dapat berlatih mandiri tanpa lang
    - Setiap contoh soal disertai **Pembahasan Langkah demi Langkah** yang menjelaskan alasan jawaban benar dan mengapa pilihan lain salah (bila relevan).
 3. **Bagian B: Latihan Soal Mandiri**
    - Buat tepat sejumlah `params.exercise_count` soal menggunakan variasi tipe di `params.question_types` (mis. `pilihan_ganda`, `isian`, `menjodohkan`, `uraian_singkat`).
-   - Untuk soal `pilihan_ganda` tingkat SMP/SD gunakan opsi `A`, `B`, `C`, `D` yang sejajar dan pengecoh yang masuk akal (berangkat dari miskonsepsi umum siswa, bukan opsi asal-asalan).
+   - Untuk soal `pilihan_ganda` tingkat SMP/SD gunakan opsi `A`, `B`, `C`, `D` yang sejajar (`- A. ...`), dan `A`–`E` untuk SMA, dengan pengecoh yang masuk akal (berangkat dari miskonsepsi umum siswa, bukan opsi asal-asalan).
+   - **Standar Format & Gambar**: ikuti standar notasi yang sama dengan `course-04-text` (Unicode untuk rumus kimia sederhana `CO₂`/`H₂O`, atau `$...$` / `$$...$$` untuk matematika/persamaan; cetak miring untuk nama ilmiah). Bila soal membutuhkan stimulus gambar, simpan di `<course_dir>/content/images/` dan tautkan dengan `![alt](images/<file>)`; **jika gambar diambil dari luar, wajib cantumkan link sumber aslinya** di caption gambar dan di `## Referensi`.
    - **Jangan meletakkan kunci jawaban di sebelah soal latihan.**
 4. **Bagian C: Kunci Jawaban dan Pembahasan** *(wajib bila `params.include_solutions != false`)*
    - Letakkan terpisah di bagian bawah dokumen dengan kunci jawaban jelas + penjelasan singkat 1–3 kalimat per nomor.

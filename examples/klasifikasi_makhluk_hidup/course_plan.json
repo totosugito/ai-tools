@@ -1,0 +1,992 @@
+{
+  "course_title": "Klasifikasi Makhluk Hidup: Sistem 5 Kingdom (IPA SMP)",
+  "topic": "Klasifikasi Makhluk Hidup (Sistem 5 Kingdom)",
+  "target_level": "IPA SMP Kelas 7",
+  "units": [
+    {
+      "unit_id": "u_01_01_01",
+      "chapter_id": "ch_01",
+      "sub_chapter_id": "ch_01_sub_01",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Konsep Klasifikasi & Sistem 5 Kingdom Whittaker",
+      "brief": "Susun penjelasan tujuan klasifikasi, sejarah ringkas 2 hingga 5 kingdom Whittaker (1969), 3 kriteria dasar pembeda kingdom, dan tabel perbandingan 5 kingdom untuk IPA SMP Kelas 7. Cantumkan daftar referensi dari source_citations.",
+      "params": {
+        "include_table": true,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_01.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_01",
+          "title": "Kerajaan (biologi) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Kerajaan_(biologi)",
+          "file_path": "sources/web/articles/article_01.md"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/01_01_TEXT_konsep_dan_sistem_5_kingdom.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_01_01_02",
+      "chapter_id": "ch_01",
+      "sub_chapter_id": "ch_01_sub_01",
+      "order": 2,
+      "type": "TIPE_VIDEO",
+      "title": "Video: Peta Konsep 5 Kingdom Makhluk Hidup",
+      "brief": "Buat konsep/skrip video explainer singkat memvisualisasikan bagan pemisahan prokariotik vs eukariotik, uniseluler vs multiseluler, dan autotrof vs heterotrof untuk mengenalkan 5 kingdom. Cantumkan sumber referensi.",
+      "params": {
+        "target_duration_sec": 90,
+        "visual_style": "diagram_bagan_2d",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_01.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_01",
+          "title": "Kerajaan (biologi) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Kerajaan_(biologi)",
+          "file_path": "sources/web/articles/article_01.md"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-video",
+      "output_path": "content/01_01_VIDEO_konsep_dan_sistem_5_kingdom.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_01_01_03",
+      "chapter_id": "ch_01",
+      "sub_chapter_id": "ch_01_sub_01",
+      "order": 3,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: Dasar Klasifikasi 5 Kingdom",
+      "brief": "Buat 2 contoh soal beserta pembahasan dan 4 soal latihan (pilihan ganda & isian) tentang dasar klasifikasi dan penentuan kingdom berdasarkan ciri sel/nutrisi tingkat SMP, lengkap dengan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 2,
+        "exercise_count": 4,
+        "question_types": [
+          "pilihan_ganda",
+          "isian"
+        ],
+        "difficulty": "smp_dasar",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_01.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_01",
+          "title": "Kerajaan (biologi) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Kerajaan_(biologi)",
+          "file_path": "sources/web/articles/article_01.md"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/01_01_SOAL_konsep_dan_sistem_5_kingdom.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_02_01_01",
+      "chapter_id": "ch_02",
+      "sub_chapter_id": "ch_02_sub_01",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Kingdom Monera (Bakteri dan Cyanobacteria)",
+      "brief": "Jelaskan ciri utama Monera (uniseluler, prokariotik tanpa membran inti, dinding sel peptidoglikan), reproduksi dasar (pembelahan biner & konjugasi), dan contoh Bacteria & Cyanobacteria sesuai porsi SMP. Sertakan referensi.",
+      "params": {
+        "include_table": false,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_02.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_02",
+          "title": "Monera - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Monera",
+          "file_path": "sources/web/articles/article_02.md"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/02_01_TEXT_kingdom_monera.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_02_01_02",
+      "chapter_id": "ch_02",
+      "sub_chapter_id": "ch_02_sub_01",
+      "order": 2,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: Kingdom Monera",
+      "brief": "Buat 1 contoh soal + pembahasan dan 3 latihan soal tentang ciri prokariotik, reproduksi, dan contoh anggota Monera tingkat SMP, lengkap dengan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 1,
+        "exercise_count": 3,
+        "question_types": [
+          "pilihan_ganda",
+          "isian"
+        ],
+        "difficulty": "smp_dasar",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_02.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_02",
+          "title": "Monera - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Monera",
+          "file_path": "sources/web/articles/article_02.md"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/02_01_SOAL_kingdom_monera.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_02_02_01",
+      "chapter_id": "ch_02",
+      "sub_chapter_id": "ch_02_sub_02",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Kingdom Protista (Mirip Hewan, Tumbuhan, & Jamur)",
+      "brief": "Jelaskan ciri Protista (eukariotik sederhana, habitat berair) serta pembagian tradisional menjadi Protozoa (mirip hewan), alga (mirip tumbuhan), dan jamur lendir/air beserta contoh dan perannya. Hindari kladistik lanjut universitas. Sertakan referensi.",
+      "params": {
+        "include_table": true,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_03.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_03",
+          "title": "Protista - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Protista",
+          "file_path": "sources/web/articles/article_03.md",
+          "line_range": "1-45",
+          "focus_sections": "Ringkasan taksonomi awal, ciri umum eukariotik, dan pengelompokan Protozoa/alga/jamur lendir"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/02_02_TEXT_kingdom_protista.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_02_02_02",
+      "chapter_id": "ch_02",
+      "sub_chapter_id": "ch_02_sub_02",
+      "order": 2,
+      "type": "TIPE_VIDEO",
+      "title": "Video: Mengenal Protista Mikroskopis & Alat Geraknya",
+      "brief": "Buat konsep/skrip video visual yang membedakan gerak dan bentuk Amoeba (kaki semu), Paramecium (silia), Euglena (flagel/kloroplas), serta alga ekosistem air untuk siswa SMP. Sertakan referensi.",
+      "params": {
+        "target_duration_sec": 90,
+        "visual_style": "animasi_mikroskop_2d",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_03.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_03",
+          "title": "Protista - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Protista",
+          "file_path": "sources/web/articles/article_03.md",
+          "line_range": "1-45",
+          "focus_sections": "Ringkasan taksonomi awal, ciri umum eukariotik, dan pengelompokan Protozoa/alga/jamur lendir"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-video",
+      "output_path": "content/02_02_VIDEO_kingdom_protista.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_02_02_03",
+      "chapter_id": "ch_02",
+      "sub_chapter_id": "ch_02_sub_02",
+      "order": 3,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: Kingdom Protista",
+      "brief": "Buat 2 contoh soal + pembahasan dan 4 latihan soal untuk membedakan Monera vs Protista serta mengelompokkan contoh Protista mirip hewan/tumbuhan/jamur tingkat SMP. Sertakan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 2,
+        "exercise_count": 4,
+        "question_types": [
+          "pilihan_ganda",
+          "menjodohkan"
+        ],
+        "difficulty": "smp_menengah",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_03.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_03",
+          "title": "Protista - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Protista",
+          "file_path": "sources/web/articles/article_03.md",
+          "line_range": "1-45",
+          "focus_sections": "Ringkasan taksonomi awal, ciri umum eukariotik, dan pengelompokan Protozoa/alga/jamur lendir"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/02_02_SOAL_kingdom_protista.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_03_01_01",
+      "chapter_id": "ch_03",
+      "sub_chapter_id": "ch_03_sub_01",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Ciri Utama, Struktur Hifa, dan Peran Kingdom Fungi",
+      "brief": "Jelaskan alasan jamur dipisah dari tumbuhan (dinding sel kitin, tidak berklorofil, heterotrof/saprofit), bentuk uniseluler (ragi) & multiseluler (kapang/jamur makro dengan hifa), serta peran dekomposer, fermentasi, antibiotik, dan contoh merugikan. Sertakan referensi.",
+      "params": {
+        "include_table": true,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_06.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_06",
+          "title": "Fungi (Jamur) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Fungi",
+          "file_path": "sources/web/articles/article_06.md",
+          "line_range": "1-85",
+          "focus_sections": "Definisi Fungi, perbedaan dengan tumbuhan (kitin, tanpa klorofil), hifa/khamir, dan peran ekologis/pangan"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/03_01_TEXT_ciri_dan_peran_fungi.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_03_01_02",
+      "chapter_id": "ch_03",
+      "sub_chapter_id": "ch_03_sub_01",
+      "order": 2,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: Kingdom Fungi",
+      "brief": "Buat 2 contoh soal + pembahasan dan 4 latihan soal tentang perbedaan Fungi vs Plantae, cara hidup saprofit/parasit, dan peran jamur dalam kehidupan sehari-hari tingkat SMP. Sertakan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 2,
+        "exercise_count": 4,
+        "question_types": [
+          "pilihan_ganda",
+          "uraian_singkat"
+        ],
+        "difficulty": "smp_dasar",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_06.md",
+        "sources/web/articles/article_08.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_06",
+          "title": "Fungi (Jamur) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Fungi",
+          "file_path": "sources/web/articles/article_06.md",
+          "line_range": "1-85",
+          "focus_sections": "Definisi Fungi, perbedaan dengan tumbuhan (kitin, tanpa klorofil), hifa/khamir, dan peran ekologis/pangan"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/03_01_SOAL_ciri_dan_peran_fungi.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_04_01_01",
+      "chapter_id": "ch_04",
+      "sub_chapter_id": "ch_04_sub_01",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Ciri Umum Plantae dan Tumbuhan Tidak Berpembuluh (Lumut)",
+      "brief": "Jelaskan ciri Kingdom Plantae (eukariotik, multiseluler, dinding sel selulosa, berklorofil/autotrof) dan karakteristik tumbuhan lumut (Bryophyta) sebagai tumbuhan tidak berpembuluh sejati (lumut hati, tanduk, sejati). Pastikan fakta berpembuluh vs tidak berpembuluh tepat. Sertakan referensi.",
+      "params": {
+        "include_table": false,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_04.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_14.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_04",
+          "title": "Tumbuhan (Plantae) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Tumbuhan",
+          "file_path": "sources/web/articles/article_04.md",
+          "line_range": "1-75",
+          "focus_sections": "Definisi Plantae, klorofil/selulosa, dan tabel divisi Lumut, Paku, serta Berbiji"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_14",
+          "title": "Mengenal Perbedaan Tumbuhan Lumut, Paku, dan Tumbuhan Berbiji - Ma'soem University",
+          "url": "https://masoemuniversity.ac.id/artikel/mengenal-perbedaan-tumbuhan-lumut-paku-dan-tumbuhan-berbiji/",
+          "file_path": "sources/web/articles/article_14.md",
+          "line_range": "1-106",
+          "focus_sections": "Ciri, jaringan angkut, spora vs biji, contoh Indonesia, dan tabel perbandingan Lumut/Paku/Berbiji (skip promo baris 107-112)"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/04_01_TEXT_ciri_plantae_dan_lumut.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_04_01_02",
+      "chapter_id": "ch_04",
+      "sub_chapter_id": "ch_04_sub_01",
+      "order": 2,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: Ciri Plantae dan Lumut",
+      "brief": "Buat 1 contoh soal + pembahasan dan 3 latihan soal mengenai ciri umum tumbuhan dan identifikasi tumbuhan tidak berpembuluh (lumut) tingkat SMP. Sertakan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 1,
+        "exercise_count": 3,
+        "question_types": [
+          "pilihan_ganda",
+          "isian"
+        ],
+        "difficulty": "smp_dasar",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_04.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_14.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_04",
+          "title": "Tumbuhan (Plantae) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Tumbuhan",
+          "file_path": "sources/web/articles/article_04.md",
+          "line_range": "1-75",
+          "focus_sections": "Definisi Plantae, klorofil/selulosa, dan tabel divisi Lumut, Paku, serta Berbiji"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_14",
+          "title": "Mengenal Perbedaan Tumbuhan Lumut, Paku, dan Tumbuhan Berbiji - Ma'soem University",
+          "url": "https://masoemuniversity.ac.id/artikel/mengenal-perbedaan-tumbuhan-lumut-paku-dan-tumbuhan-berbiji/",
+          "file_path": "sources/web/articles/article_14.md",
+          "line_range": "1-106",
+          "focus_sections": "Ciri, jaringan angkut, spora vs biji, contoh Indonesia, dan tabel perbandingan Lumut/Paku/Berbiji (skip promo baris 107-112)"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/04_01_SOAL_ciri_plantae_dan_lumut.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_04_02_01",
+      "chapter_id": "ch_04",
+      "sub_chapter_id": "ch_04_sub_02",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Tumbuhan Berpembuluh (Paku dan Tumbuhan Berbiji)",
+      "brief": "Jelaskan ciri tumbuhan berpembuluh (akar, batang, daun sejati, xilem/floem), tumbuhan paku (Pteridophyta, berspora), serta tumbuhan berbiji (Spermatophyta: Gymnospermae berbiji terbuka vs Angiospermae berbiji tertutup/berbunga) lengkap dengan contoh Indonesia. Sertakan referensi.",
+      "params": {
+        "include_table": true,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_04.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_14.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_04",
+          "title": "Tumbuhan (Plantae) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Tumbuhan",
+          "file_path": "sources/web/articles/article_04.md",
+          "line_range": "1-75",
+          "focus_sections": "Definisi Plantae, klorofil/selulosa, dan tabel divisi Lumut, Paku, serta Berbiji"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_14",
+          "title": "Mengenal Perbedaan Tumbuhan Lumut, Paku, dan Tumbuhan Berbiji - Ma'soem University",
+          "url": "https://masoemuniversity.ac.id/artikel/mengenal-perbedaan-tumbuhan-lumut-paku-dan-tumbuhan-berbiji/",
+          "file_path": "sources/web/articles/article_14.md",
+          "line_range": "1-106",
+          "focus_sections": "Ciri, jaringan angkut, spora vs biji, contoh Indonesia, dan tabel perbandingan Lumut/Paku/Berbiji (skip promo baris 107-112)"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/04_02_TEXT_tumbuhan_paku_dan_berbiji.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_04_02_02",
+      "chapter_id": "ch_04",
+      "sub_chapter_id": "ch_04_sub_02",
+      "order": 2,
+      "type": "TIPE_VIDEO",
+      "title": "Video: Peta Perbandingan Lumut, Paku, Gymnospermae, & Angiospermae",
+      "brief": "Buat konsep/skrip video visual membandingkan ada tidaknya pembuluh angkut, alat perkembangbiakan (spora vs biji), dan letak biji (terbuka vs tertutup buah) dengan contoh tumbuhan sehari-hari. Sertakan referensi.",
+      "params": {
+        "target_duration_sec": 100,
+        "visual_style": "diagram_perbandingan_2d",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_04.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_14.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_04",
+          "title": "Tumbuhan (Plantae) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Tumbuhan",
+          "file_path": "sources/web/articles/article_04.md",
+          "line_range": "1-75",
+          "focus_sections": "Definisi Plantae, klorofil/selulosa, dan tabel divisi Lumut, Paku, serta Berbiji"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_14",
+          "title": "Mengenal Perbedaan Tumbuhan Lumut, Paku, dan Tumbuhan Berbiji - Ma'soem University",
+          "url": "https://masoemuniversity.ac.id/artikel/mengenal-perbedaan-tumbuhan-lumut-paku-dan-tumbuhan-berbiji/",
+          "file_path": "sources/web/articles/article_14.md",
+          "line_range": "1-106",
+          "focus_sections": "Ciri, jaringan angkut, spora vs biji, contoh Indonesia, dan tabel perbandingan Lumut/Paku/Berbiji (skip promo baris 107-112)"
+        }
+      ],
+      "suggested_skill": "course-04-video",
+      "output_path": "content/04_02_VIDEO_tumbuhan_paku_dan_berbiji.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_04_02_03",
+      "chapter_id": "ch_04",
+      "sub_chapter_id": "ch_04_sub_02",
+      "order": 3,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: Tumbuhan Paku dan Tumbuhan Berbiji",
+      "brief": "Buat 2 contoh soal + pembahasan dan 4 latihan soal tentang klasifikasi tumbuhan paku, Gymnospermae, dan Angiospermae tingkat SMP. Sertakan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 2,
+        "exercise_count": 4,
+        "question_types": [
+          "pilihan_ganda",
+          "uraian_singkat"
+        ],
+        "difficulty": "smp_menengah",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_04.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_14.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_04",
+          "title": "Tumbuhan (Plantae) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Tumbuhan",
+          "file_path": "sources/web/articles/article_04.md",
+          "line_range": "1-75",
+          "focus_sections": "Definisi Plantae, klorofil/selulosa, dan tabel divisi Lumut, Paku, serta Berbiji"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_14",
+          "title": "Mengenal Perbedaan Tumbuhan Lumut, Paku, dan Tumbuhan Berbiji - Ma'soem University",
+          "url": "https://masoemuniversity.ac.id/artikel/mengenal-perbedaan-tumbuhan-lumut-paku-dan-tumbuhan-berbiji/",
+          "file_path": "sources/web/articles/article_14.md",
+          "line_range": "1-106",
+          "focus_sections": "Ciri, jaringan angkut, spora vs biji, contoh Indonesia, dan tabel perbandingan Lumut/Paku/Berbiji (skip promo baris 107-112)"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/04_02_SOAL_tumbuhan_paku_dan_berbiji.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_05_01_01",
+      "chapter_id": "ch_05",
+      "sub_chapter_id": "ch_05_sub_01",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Ciri Umum Animalia dan Kelompok Invertebrata",
+      "brief": "Jelaskan ciri Animalia (eukariotik, multiseluler, tanpa dinding sel, heterotrof, gerak aktif) serta pengelompokan Invertebrata tingkat SMP (Porifera, Cnidaria, kelompok cacing, Mollusca, Arthropoda, Echinodermata) dengan tabel contoh. Pastikan Protozoa tidak dimasukkan ke Animalia dan Arachnida sebagai bagian Arthropoda. Sertakan referensi.",
+      "params": {
+        "include_table": true,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_05.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_10.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_05",
+          "title": "Hewan (Animalia) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Hewan",
+          "file_path": "sources/web/articles/article_05.md",
+          "line_range": "1-55",
+          "focus_sections": "Ciri struktural Animalia, heterotrof, dan pengenalan kelompok utama invertebrata/vertebrata"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_10",
+          "title": "Klasifikasi Hewan Vertebrata dan Invertebrata - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2020/01/01/150000769/klasifikasi-hewan-vertebrata-dan-invertebrata?page=all",
+          "file_path": "sources/web/articles/article_10.md"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/05_01_TEXT_animalia_dan_invertebrata.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_05_01_02",
+      "chapter_id": "ch_05",
+      "sub_chapter_id": "ch_05_sub_01",
+      "order": 2,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: Animalia dan Invertebrata",
+      "brief": "Buat 2 contoh soal + pembahasan dan 4 latihan soal pengelompokan hewan tidak bertulang belakang ke filum utamanya tingkat SMP (tanpa bahasan lapisan/rongga tubuh SMA). Sertakan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 2,
+        "exercise_count": 4,
+        "question_types": [
+          "pilihan_ganda",
+          "menjodohkan"
+        ],
+        "difficulty": "smp_menengah",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_05.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_10.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_05",
+          "title": "Hewan (Animalia) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Hewan",
+          "file_path": "sources/web/articles/article_05.md",
+          "line_range": "1-55",
+          "focus_sections": "Ciri struktural Animalia, heterotrof, dan pengenalan kelompok utama invertebrata/vertebrata"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_10",
+          "title": "Klasifikasi Hewan Vertebrata dan Invertebrata - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2020/01/01/150000769/klasifikasi-hewan-vertebrata-dan-invertebrata?page=all",
+          "file_path": "sources/web/articles/article_10.md"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/05_01_SOAL_animalia_dan_invertebrata.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_05_02_01",
+      "chapter_id": "ch_05",
+      "sub_chapter_id": "ch_05_sub_02",
+      "order": 1,
+      "type": "TIPE_TEXT",
+      "title": "Materi: Hewan Bertulang Belakang (5 Kelas Vertebrata)",
+      "brief": "Jelaskan ciri umum Vertebrata dan tabel perbandingan lengkap 5 kelas Vertebrata (Pisces, Amphibia, Reptilia, Aves, Mammalia) mencakup penutup tubuh, alat pernapasan, suhu tubuh (poikiloterm/homoioterm), cara berkembang biak, dan contoh, plus perbandingan Vertebrata vs Invertebrata. Sertakan referensi.",
+      "params": {
+        "include_table": true,
+        "include_summary": true,
+        "tone": "edukatif_smp",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_05.md",
+        "sources/web/articles/article_10.md",
+        "sources/web/articles/article_12.md",
+        "sources/web/articles/article_13.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_05",
+          "title": "Hewan (Animalia) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Hewan",
+          "file_path": "sources/web/articles/article_05.md",
+          "line_range": "1-55",
+          "focus_sections": "Ciri struktural Animalia, heterotrof, dan pengenalan kelompok utama invertebrata/vertebrata"
+        },
+        {
+          "id": "web_10",
+          "title": "Klasifikasi Hewan Vertebrata dan Invertebrata - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2020/01/01/150000769/klasifikasi-hewan-vertebrata-dan-invertebrata?page=all",
+          "file_path": "sources/web/articles/article_10.md"
+        },
+        {
+          "id": "web_12",
+          "title": "Contoh dan Ciri-Ciri Hewan Vertebrata, dari Pisces hingga Mamalia - Tirto.id",
+          "url": "https://tirto.id/contoh-dan-ciri-ciri-hewan-vertebrata-dari-pisces-hingga-mamalia-gwbn",
+          "file_path": "sources/web/articles/article_12.md"
+        },
+        {
+          "id": "web_13",
+          "title": "Klasifikasi Hewan Vertebrata, Ciri-ciri, dan Habitatnya - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2022/10/17/093000569/klasifikasi-hewan-vertebrata-ciri-ciri-dan-habitatnya?page=all",
+          "file_path": "sources/web/articles/article_13.md"
+        }
+      ],
+      "suggested_skill": "course-04-text",
+      "output_path": "content/05_02_TEXT_hewan_vertebrata.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_05_02_02",
+      "chapter_id": "ch_05",
+      "sub_chapter_id": "ch_05_sub_02",
+      "order": 2,
+      "type": "TIPE_VIDEO",
+      "title": "Video: Mengenal 5 Kelas Vertebrata dan Ciri Khasnya",
+      "brief": "Buat konsep/skrip video edukasi visual yang membandingkan 5 kelas Vertebrata (ikan, katak, reptil, burung, mamalia termasuk paus/kelelawar yang sering mengecoh siswa) sesuai tingkat SMP. Sertakan referensi.",
+      "params": {
+        "target_duration_sec": 120,
+        "visual_style": "ilustrasi_klasifikasi_2d",
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_05.md",
+        "sources/web/articles/article_10.md",
+        "sources/web/articles/article_12.md",
+        "sources/web/articles/article_13.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_05",
+          "title": "Hewan (Animalia) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Hewan",
+          "file_path": "sources/web/articles/article_05.md",
+          "line_range": "1-55",
+          "focus_sections": "Ciri struktural Animalia, heterotrof, dan pengenalan kelompok utama invertebrata/vertebrata"
+        },
+        {
+          "id": "web_10",
+          "title": "Klasifikasi Hewan Vertebrata dan Invertebrata - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2020/01/01/150000769/klasifikasi-hewan-vertebrata-dan-invertebrata?page=all",
+          "file_path": "sources/web/articles/article_10.md"
+        },
+        {
+          "id": "web_12",
+          "title": "Contoh dan Ciri-Ciri Hewan Vertebrata, dari Pisces hingga Mamalia - Tirto.id",
+          "url": "https://tirto.id/contoh-dan-ciri-ciri-hewan-vertebrata-dari-pisces-hingga-mamalia-gwbn",
+          "file_path": "sources/web/articles/article_12.md"
+        },
+        {
+          "id": "web_13",
+          "title": "Klasifikasi Hewan Vertebrata, Ciri-ciri, dan Habitatnya - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2022/10/17/093000569/klasifikasi-hewan-vertebrata-ciri-ciri-dan-habitatnya?page=all",
+          "file_path": "sources/web/articles/article_13.md"
+        }
+      ],
+      "suggested_skill": "course-04-video",
+      "output_path": "content/05_02_VIDEO_hewan_vertebrata.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_05_02_03",
+      "chapter_id": "ch_05",
+      "sub_chapter_id": "ch_05_sub_02",
+      "order": 3,
+      "type": "TIPE_SOAL",
+      "title": "Contoh & Latihan Soal: 5 Kelas Vertebrata & Evaluasi Bab Hewan",
+      "brief": "Buat 2 contoh soal + pembahasan dan 5 latihan soal identifikasi 5 kelas Vertebrata (termasuk kasus pengecoh seperti paus/lumba-lumba/kelelawar/pinguin) serta perbandingan Vertebrata vs Invertebrata tingkat SMP. Sertakan kunci jawaban & referensi.",
+      "params": {
+        "example_count": 2,
+        "exercise_count": 5,
+        "question_types": [
+          "pilihan_ganda",
+          "uraian_singkat"
+        ],
+        "difficulty": "smp_menengah",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_05.md",
+        "sources/web/articles/article_10.md",
+        "sources/web/articles/article_12.md",
+        "sources/web/articles/article_13.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_05",
+          "title": "Hewan (Animalia) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Hewan",
+          "file_path": "sources/web/articles/article_05.md",
+          "line_range": "1-55",
+          "focus_sections": "Ciri struktural Animalia, heterotrof, dan pengenalan kelompok utama invertebrata/vertebrata"
+        },
+        {
+          "id": "web_10",
+          "title": "Klasifikasi Hewan Vertebrata dan Invertebrata - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2020/01/01/150000769/klasifikasi-hewan-vertebrata-dan-invertebrata?page=all",
+          "file_path": "sources/web/articles/article_10.md"
+        },
+        {
+          "id": "web_12",
+          "title": "Contoh dan Ciri-Ciri Hewan Vertebrata, dari Pisces hingga Mamalia - Tirto.id",
+          "url": "https://tirto.id/contoh-dan-ciri-ciri-hewan-vertebrata-dari-pisces-hingga-mamalia-gwbn",
+          "file_path": "sources/web/articles/article_12.md"
+        },
+        {
+          "id": "web_13",
+          "title": "Klasifikasi Hewan Vertebrata, Ciri-ciri, dan Habitatnya - Kompas Skola",
+          "url": "https://www.kompas.com/skola/read/2022/10/17/093000569/klasifikasi-hewan-vertebrata-ciri-ciri-dan-habitatnya?page=all",
+          "file_path": "sources/web/articles/article_13.md"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/05_02_SOAL_hewan_vertebrata.md",
+      "status": "done",
+      "scope_level": "sub_chapter"
+    },
+    {
+      "unit_id": "u_99_00_01",
+      "scope_level": "course",
+      "chapter_id": "ch_00",
+      "sub_chapter_id": "course_eval",
+      "order": 1,
+      "type": "TIPE_SOAL",
+      "title": "Evaluasi Akhir Course: Klasifikasi Makhluk Hidup (5 Kingdom)",
+      "brief": "Buat evaluasi komprehensif lintas bab (Bab 1-5) untuk menguji kemampuan membedakan Monera, Protista, Fungi, Plantae, dan Animalia tingkat IPA SMP. Sertakan referensi.",
+      "params": {
+        "example_count": 2,
+        "exercise_count": 6,
+        "question_types": [
+          "pilihan_ganda",
+          "menjodohkan",
+          "uraian_singkat"
+        ],
+        "difficulty": "smp_menengah",
+        "include_solutions": true,
+        "include_references": true
+      },
+      "source_files": [
+        "sources/web/articles/article_01.md",
+        "sources/web/articles/article_08.md",
+        "sources/web/articles/article_14.md",
+        "sources/web/articles/article_12.md"
+      ],
+      "source_citations": [
+        {
+          "id": "web_01",
+          "title": "Kerajaan (biologi) - Wikipedia",
+          "url": "https://id.wikipedia.org/wiki/Kerajaan_(biologi)",
+          "file_path": "sources/web/articles/article_01.md"
+        },
+        {
+          "id": "web_08",
+          "title": "Klasifikasi Makhluk Hidup dalam Sistem 5 Kingdom - Biologi UMA",
+          "url": "https://biologi.uma.ac.id/2024/02/05/klasifikasi-makhluk-hidup-dalam-sistem-5-kingdom/",
+          "file_path": "sources/web/articles/article_08.md"
+        },
+        {
+          "id": "web_14",
+          "title": "Mengenal Perbedaan Tumbuhan Lumut, Paku, dan Tumbuhan Berbiji - Ma'soem University",
+          "url": "https://masoemuniversity.ac.id/artikel/mengenal-perbedaan-tumbuhan-lumut-paku-dan-tumbuhan-berbiji/",
+          "file_path": "sources/web/articles/article_14.md"
+        },
+        {
+          "id": "web_12",
+          "title": "Contoh dan Ciri-Ciri Hewan Vertebrata, dari Pisces hingga Mamalia - Tirto.id",
+          "url": "https://tirto.id/contoh-dan-ciri-ciri-hewan-vertebrata-dari-pisces-hingga-mamalia-gwbn",
+          "file_path": "sources/web/articles/article_12.md"
+        }
+      ],
+      "suggested_skill": "course-04-soal",
+      "output_path": "content/99_00_SOAL_evaluasi_akhir_course.md",
+      "status": "done"
+    }
+  ],
+  "scope_boundaries": {
+    "included": [
+      "Dasar klasifikasi makhluk hidup dan sistem 5 kingdom Robert H. Whittaker (Monera, Protista, Fungi, Plantae, Animalia)",
+      "Perbedaan sel prokariotik vs eukariotik, uniseluler vs multiseluler, dan autotrof vs heterotrof",
+      "Ciri utama, pengelompokan dasar, contoh, dan peran umum untuk masing-masing kingdom sesuai tingkat IPA SMP",
+      "Pembagian tumbuhan menjadi lumut (tidak berpembuluh), paku, dan tumbuhan berbiji (Gymnospermae & Angiospermae)",
+      "Pembagian hewan menjadi Invertebrata (filum utama) dan Vertebrata (5 kelas: Pisces, Amphibia, Reptilia, Aves, Mammalia)"
+    ],
+    "excluded": [
+      "Kladistika molekuler tingkat universitas, filogeni genomik, dan supergrup Protista lanjut (SAR, Excavata, Archaeplastida)",
+      "Taksonomi subfilum mikologi tingkat lanjut dan klasifikasi anatomi embrio tingkat SMA/kuliah (diploblastik, triploblastik, selomata)",
+      "Bahasan medis klinis/pengobatan atau promosi layanan kesehatan",
+      "Pembahasan anatomi organ spesifik di luar ciri klasifikasi (mis. organ indra)"
+    ]
+  },
+  "fact_corrections": [
+    "Protozoa termasuk Kingdom Protista, bukan Kingdom Animalia (mengoreksi daftar filum di web_10 menggunakan web_03 & web_05).",
+    "Arachnida (laba-laba) merupakan kelas di dalam filum Arthropoda, bukan filum terpisah (mengoreksi web_10 menggunakan web_05).",
+    "Tumbuhan lumut adalah tumbuhan tidak berpembuluh, sedangkan tumbuhan paku dan tumbuhan berbiji adalah tumbuhan berpembuluh (mengikuti web_04, web_08, & web_14)."
+  ],
+  "course_summary": "Kursus IPA SMP Kelas 7 ini membahas **Klasifikasi Makhluk Hidup berdasarkan Sistem 5 Kingdom Whittaker (1969)**. Dimulai dari pengenalan kriteria dasar klasifikasi (struktur sel, jumlah sel, dan cara memperoleh nutrisi), peserta didik mempelajari ciri, pengelompokan, contoh nyata, dan peran masing-masing kingdom—mulai dari **Monera** dan **Protista** yang mikroskopis, **Fungi** sebagai pengurai, **Plantae** (lumut, paku, dan tumbuhan berbiji), hingga **Animalia** (Invertebrata dan 5 kelas Vertebrata)—diakhiri dengan evaluasi lintas bab."
+}

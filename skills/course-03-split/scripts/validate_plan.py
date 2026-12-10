@@ -91,10 +91,20 @@ def validate_plan(course_dir: str, schema_path: str | None = None, warn_kb: int 
         if u.get("status") not in ("planned", "in_progress", "done", "skipped"):
             raise ValueError(f"Unit {uid} invalid status '{u.get('status')}'")
 
+        scope_level = u.get("scope_level", "sub_chapter")
+        if scope_level not in ("sub_chapter", "chapter", "course"):
+            raise ValueError(f"Unit {uid} invalid scope_level '{scope_level}'")
+
         if valid_subs is not None:
-            pair = (u.get("chapter_id", ""), u.get("sub_chapter_id", ""))
-            if pair not in valid_subs:
-                raise ValueError(f"Unit {uid} references unknown (chapter_id, sub_chapter_id): {pair}")
+            ch_id = u.get("chapter_id", "")
+            sub_id = u.get("sub_chapter_id", "")
+            if scope_level == "sub_chapter":
+                if (ch_id, sub_id) not in valid_subs:
+                    raise ValueError(f"Unit {uid} references unknown (chapter_id, sub_chapter_id): {(ch_id, sub_id)}")
+            elif scope_level == "chapter":
+                valid_chapters = {c for c, _ in valid_subs}
+                if ch_id not in valid_chapters:
+                    raise ValueError(f"Unit {uid} references unknown chapter_id: {ch_id}")
 
         sfiles = u.get("source_files", [])
         if not sfiles:
