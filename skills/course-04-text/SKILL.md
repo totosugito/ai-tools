@@ -51,7 +51,7 @@ Susun materi dalam Bahasa Indonesia yang jelas, runtut, dan sesuai `target_level
      - **Wajib Caption Informatif & Transparansi Asal Gambar:** tepat di bawah gambar, tuliskan deskripsi apa yang digambarkan **beserta asal pembuatannya** (dilarang hanya menulis `*Ilustrasi internal*` saja):
        - Dari `school-illustration-2d`: `*Gambar: <Deskripsi isi/bagian pada gambar>. (Diagram 2D internal; ilustrasi dasar dibuat dengan AI)*`
        - Langsung dari AI (`image-generator`): `*Gambar: <Deskripsi isi gambar>. (Ilustrasi dibuat dengan AI)*`
-       - Dari ECharts: `*Gambar: <Deskripsi grafik/sumbu/data>. (Grafik ECharts internal)*`
+       - Dari ECharts: `*Gambar: <Deskripsi grafik/sumbu/data>.*` (tanpa perlu label teknis `(Grafik ECharts internal)`)
        - Dari sumber luar: `*Gambar: <Deskripsi isi gambar>. (Sumber: [Nama/Sumber](URL))*` (plus cantumkan URL di `## Referensi`).
 4. **Standar Bahasa & Format Penulisan**
    - Ikuti penuh [writing_standards.md](references/writing_standards.md): Bahasa Indonesia baku sesuai EYD, nada guru ramah tanpa basa-basi pembuka klise (*"Halo adik-adik!"*), serta **dilarang slang mekanis** (*"dicoret"*, *"masuk ke perut fungsi"*, *"kurva tabrakan"*).

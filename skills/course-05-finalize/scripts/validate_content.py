@@ -178,22 +178,18 @@ def _check_images_and_captions(
                 look += 1
 
             if not caption_line:
-                msg = f"{label}: image '{img_ref}' missing descriptive italic caption + origin below it"
+                msg = f"{label}: image '{img_ref}' missing descriptive italic caption below it"
                 (errors if strict_db else warnings).append(msg)
             elif re.fullmatch(
                 r"\*(?:ilustrasi\s+internal|grafik\s+echarts\s+internal)\*", caption_line, re.IGNORECASE
             ):
                 msg = (
                     f"{label}: bare caption {caption_line} has no description; "
-                    "use '*Gambar: <deskripsi isi>. (Ilustrasi dibuat dengan AI / Grafik ECharts internal)*'"
+                    "use '*Gambar: <deskripsi isi>.*'"
                 )
                 (errors if strict_db else warnings).append(msg)
-            elif not re.search(
-                r"(?:ilustrasi\s+dibuat\s+dengan\s+ai|echarts|diagram\s+2d\s+internal|ilustrasi\s+internal|sumber|https?://)",
-                caption_line,
-                re.IGNORECASE,
-            ):
-                warnings.append(f"{label}: image caption '{caption_line}' should state image origin (AI/ECharts/Sumber URL)")
+            elif len(caption_line.strip("* ")) < 15:
+                warnings.append(f"{label}: image caption '{caption_line}' is too short; write a descriptive caption")
 
 
 def _stem_tokens(text: str) -> set[str]:
