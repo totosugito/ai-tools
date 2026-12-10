@@ -10,7 +10,16 @@ def load_json(path: str) -> dict:
         return json.load(f)
 
 
-def validate_plan(course_dir: str, schema_path: str | None = None, warn_kb: int = 50) -> list[str]:
+ALLOWED_DB_QUESTION_TYPES = {"multiple_choice", "multiple_select", "statement_reasoning"}
+LEGACY_ESSAY_TYPES = {"essay", "isian", "uraian", "uraian_singkat"}
+
+
+def validate_plan(
+    course_dir: str,
+    schema_path: str | None = None,
+    warn_kb: int = 50,
+    strict_db: bool = False,
+) -> list[str]:
     plan_path = os.path.join(course_dir, "course_plan.json")
     manifest_path = os.path.join(course_dir, "sources_manifest.json")
     outline_path = os.path.join(course_dir, "outline.json")
@@ -65,6 +74,7 @@ def validate_plan(course_dir: str, schema_path: str | None = None, warn_kb: int 
 
     seen_ids: set[str] = set()
     seen_paths: set[str] = set()
+    seen_qdirs: set[str] = set()
     warnings: list[str] = []
     type_counts: dict[str, int] = {}
 
@@ -87,6 +97,34 @@ def validate_plan(course_dir: str, schema_path: str | None = None, warn_kb: int 
         if not re.match(r"^TIPE_[A-Z0-9_]+$", utype):
             raise ValueError(f"Unit {uid} invalid type '{utype}' (expected TIPE_*)")
         type_counts[utype] = type_counts.get(utype, 0) + 1
+
+        if utype == "TIPE_SOAL":
+            qdir = u.get("questions_dir", "")
+            if qdir:
+                if qdir in seen_qdirs:
+                    raise ValueError(f"Duplicate questions_dir: {qdir}")
+                seen_qdirs.add(qdir)
+            elif strict_db:
+                raise ValueError(f"Unit {uid} missing 'questions_dir' under --strict-db")
+
+            params = u.get("params", {})
+            ex_cnt = params.get("exercise_count")
+            if ex_cnt is not None and ex_cnt < 5:
+                msg = f"{uid}: exercise_count={ex_cnt} < 5 (minimal 5 soal diperlukan agar 1 sesi tampil utuh)"
+                if strict_db:
+                    raise ValueError(msg)
+                warnings.append(msg)
+
+            qtypes = params.get("question_types", [])
+            bad_types = [qt for qt in qtypes if qt in LEGACY_ESSAY_TYPES]
+            if bad_types:
+                msg = (
+                    f"{uid}: question_types {bad_types} diabaikan karena sulit auto-scoring; "
+                    f"gunakan tipe DB: {sorted(ALLOWED_DB_QUESTION_TYPES)}"
+                )
+                if strict_db:
+                    raise ValueError(msg)
+                warnings.append(msg)
 
         if u.get("status") not in ("planned", "in_progress", "done", "skipped"):
             raise ValueError(f"Unit {uid} invalid status '{u.get('status')}'")
@@ -146,10 +184,15 @@ def main() -> int:
     parser.add_argument("--course-dir", required=True, help="Course directory containing course_plan.json")
     parser.add_argument("--schema", default=None, help="Optional custom path to plan_schema.json")
     parser.add_argument("--warn-kb", type=int, default=50, help="Warn if cited file exceeds N KB without line_range")
+    parser.add_argument(
+        "--strict-db",
+        action="store_true",
+        help="Enforce DB auto-grading soal rules (questions_dir, exercise_count >= 5, no essay/isian)",
+    )
     args = parser.parse_args()
 
     try:
-        validate_plan(args.course_dir, schema_path=args.schema, warn_kb=args.warn_kb)
+        validate_plan(args.course_dir, schema_path=args.schema, warn_kb=args.warn_kb, strict_db=args.strict_db)
         return 0
     except Exception as e:
         print(f"Validation FAILED: {e}", file=sys.stderr)

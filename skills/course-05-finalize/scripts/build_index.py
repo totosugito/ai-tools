@@ -79,9 +79,9 @@ def build_index(
         ])
         cov_src = cover_source or plan.get("cover_source_url")
         if cov_src:
-            lines.append(f"*Sumber gambar cover: {cov_src}*")
+            lines.append(f"*Gambar: Ilustrasi cover kursus {plan['course_title']}. (Sumber: {cov_src})*")
         else:
-            lines.append("*Ilustrasi cover dibuat secara internal untuk materi ini.*")
+            lines.append(f"*Gambar: Ilustrasi cover kursus {plan['course_title']}. (Ilustrasi dibuat dengan AI)*")
         lines.append("")
 
     lines.extend([

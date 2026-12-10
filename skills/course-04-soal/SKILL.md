@@ -1,53 +1,55 @@
 ---
 name: course-04-soal
-description: Mengisi unit bertipe TIPE_SOAL dari course_plan.json menjadi modul contoh soal + pembahasan dan latihan soal + kunci jawaban sesuai jenjang target. Gunakan setelah course_plan.json siap untuk membuat soal per sub-bab secara terisolasi dan tergrounding sumber.
+description: Mengisi unit bertipe TIPE_SOAL dari course_plan.json menjadi bank soal DB-ready (auto-grading only, minimal 5 soal untuk rotasi) beserta pembahasan pedagogis dan modul Markdown terkompilasi. Gunakan setelah course_plan.json siap.
 ---
 
-# Course 04 Soal: Generate Examples & Exercises (`TIPE_SOAL`)
+# Course 04 Soal: Generate DB-Ready Question Pool (`TIPE_SOAL`)
 
-Skill ini mengerjakan unit bertipe **`TIPE_SOAL`** dari `<course_dir>/course_plan.json` secara terisolasi per unit untuk menghasilkan contoh soal beserta pembahasan dan latihan soal beserta kunci jawabannya.
+Skill ini mengerjakan unit bertipe **`TIPE_SOAL`** dari `<course_dir>/course_plan.json` secara terisolasi per unit. Soal ditulis dalam format **siap-DB** (`solution-format-spec` yang kompatibel dengan `exam-solution-generator` → `exam-blocknote-converter`), lalu dikompilasi menjadi modul Markdown siswa yang rapi.
 
-## Prasyarat Input
-- `<course_dir>/course_plan.json` (hasil dari `course-03-split`).
-- Target `unit_id` bertipe `TIPE_SOAL`.
+## Prasyarat & Referensi Wajib
+Sebelum membuat soal, baca:
+1. [writing_standards.md](references/writing_standards.md) — Standar global bahasa (EYD, guru ramah tanpa basa-basi klise, anti-slang mekanis, LaTeX vertikal, larangan HTML, callout BlockNote, dan routing grafik/ilustrasi).
+2. [db_question_spec.md](references/db_question_spec.md) — Spesifikasi format DB-ready per soal (`multiple_choice`, `multiple_select`, `statement_reasoning`, `variableFormulas`, aturan pembahasan tanpa huruf opsi).
 
 ---
 
 ## Alur Kerja (Per Unit)
 
 ### Langkah 1: Ambil Konteks Unit Target
-Jalankan helper untuk membaca konteks kursus + 1 unit target:
 ```bash
 python3 <SKILL_DIR>/scripts/unit_helper.py get --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
-Perhatikan `target_level`, `scope_boundaries`, `fact_corrections`, serta `unit.params` (`example_count`, `exercise_count`, `question_types`, `difficulty`, `include_solutions`).
+Perhatikan `target_level`, `scope_boundaries`, `fact_corrections`, `unit.questions_dir` (default `content/soal/<bab>_<subbab>`), `unit.output_path`, dan `unit.params` (`display_count`, `exercise_count`, `example_count`, `question_types`, `difficulty_mix`, `visual_question_min`).
 
 ### Langkah 2: Baca Sumber Sesuai `line_range`
-1. Baca referensi pada `unit.source_citations` dengan mematuhi `line_range` dan `focus_sections`.
-2. Jika ada materi `TIPE_TEXT` pada sub-bab yang sama yang sudah berstatus `"done"` di `<course_dir>/content/...`, boleh dibaca singkat agar istilah & penekanan contoh soal selaras dengan materi ajar.
-3. Gunakan sumber sebagai landasan fakta, namun **soal tidak harus persis/tertulis di file sumber**: Anda bebas dan didorong untuk merancang studi kasus baru, contoh sehari-hari yang relevan, serta pengecoh pilihan ganda secara kreatif dengan kemampuan AI—selama konsepnya akurat secara ilmiah, sesuai `target_level`, dan **tidak menanyakan materi di `scope_boundaries.excluded`**.
+1. Baca referensi pada `unit.source_citations` sesuai `line_range` dan `focus_sections`.
+2. Bila unit `TIPE_TEXT` pada sub-bab yang sama sudah berstatus `"done"`, baca singkat agar istilah & penekanan selaras.
+3. Soal tidak harus menyalin contoh yang ada di artikel sumber—rancang studi kasus baru, pengecoh berbasis miskonsepsi umum siswa, dan visual yang relevan sambil tetap mematuhi `scope_boundaries.excluded`.
 
-### Langkah 3: Tulis Modul Soal ke `<course_dir>/<unit.output_path>`
-Susun dokumen dengan struktur jelas agar siswa dapat berlatih mandiri tanpa langsung melihat kunci jawaban:
+### Langkah 3: Tulis Bank Soal DB-Ready (`<questions_dir>/pool/q01.md` ... `qNN.md`)
+1. **Tipe Auto-Grading Saja:** Hanya buat soal bertipe `multiple_choice`, `multiple_select`, atau `statement_reasoning` (**abaikan `essay` / isian bebas**).
+2. **Kuota & Anti-Duplikat (Rotasi 5 dari Pool):**
+   - Sistem menampilkan `display_count` (umumnya **5 soal**) secara acak. Buat **`exercise_count` minimal 5 soal** (target **8–10+ soal** jika materi sub-bab memadai serta untuk Evaluasi Bab/Akhir Course; jangan memaksakan 10 pada sub-bab sangat sempit hingga timbul soal duplikat).
+   - Lakukan **Batch Duplicate Check**: pastikan tidak ada 2 soal dengan pola aljabar/pertanyaan dan alur penyelesaian identik.
+3. **Anti-Monoton Visual & Grafik:**
+   - Sertakan soal berbasis gambar/grafik/diagram/tabel GFM Markdown (sesuai `params.visual_question_min`, umumnya 20%–30% pool) agar tidak melulu teks.
+   - Grafik fungsi/Kartesius/geometri/vektor **wajib** memakai ECharts JSON + `render_echarts.cjs` (bukan `<svg>` manual atau raster AI); diagram anatomi/bagian/struktur gunakan **`school-illustration-2d`** (`annotated-callout` dengan `quiz_mode: true` agar muncul titik + garis 2 segmen + nomor warna `1, 2, 3...` tanpa membocorkan nama bagian, atau `versus-split`/`cycle`); ilustrasi umum/foto gunakan `image-generator` / sumber berlisensi bebas ber-atribusi.
+   - Simpan gambar di `<course_dir>/content/images/` dan tautkan dari `pool/qNN.md` memakai path relatif (`../../../images/<file>.png` dari `content/soal/<bab>_<subbab>/pool/`) dengan `alt` deskriptif dan caption lengkap di bawahnya (`*Gambar: <deskripsi isi gambar>. (Diagram 2D internal; ilustrasi dasar dibuat dengan AI / Grafik ECharts internal / Ilustrasi dibuat dengan AI / Sumber: [Nama](URL))*`, **jangan** hanya `*Ilustrasi internal*`). Gambar stimulus hanya berada di `## Soal` (tidak diulang di `## Pembahasan`).
+4. **Parameterisasi (`variableFormulas`) & Pembahasan Pedagogis:**
+   - Untuk soal hitungan, isi `variableFormulas` dengan minimal 5 set `variables` yang terverifikasi matematis serta `solutions` MathJS murni (tanpa ternary `? :` atau `Math.`); untuk soal konseptual murni set `variableFormulas: null`.
+   - Ikuti standar pembahasan di [db_question_spec.md](references/db_question_spec.md): soal hitungan wajib struktur `**Diketahui:**` → `**Ditanya:**` → `**Konsep dan Rumus Dasar:**` → `**Langkah Penyelesaian:**` (`### 🔹 Langkah 1: ...`) + `## Pembahasan: Trik Cepat` bila ada trik sah; soal konseptual cukup pembahasan konseptual yang jelas + analisis pengecoh.
+   - **DILARANG** menyebut huruf opsi (`"opsi A"`, `"jawaban D"`) di `## Pembahasan` karena sistem mengacak opsi.
+5. *(Opsional)* Jika `params.example_count > 0`, tulis contoh soal pembuka beserta pembahasan di `<course_dir>/<questions_dir>/examples.md` (terpisah dari `pool/` agar folder `pool/` tetap 100% berisi soal rotasi siap-DB).
 
-1. **Header & Petunjuk Singkat**
-   - Judul (`# ...`), jenjang, dan petunjuk pengerjaan singkat.
-2. **Bagian A: Contoh Soal dan Pembahasan**
-   - Buat tepat sejumlah `params.example_count` soal.
-   - Setiap contoh soal disertai **Pembahasan Langkah demi Langkah** yang menjelaskan alasan jawaban benar dan mengapa pilihan lain salah (bila relevan).
-3. **Bagian B: Latihan Soal Mandiri**
-   - Buat tepat sejumlah `params.exercise_count` soal menggunakan variasi tipe di `params.question_types` (mis. `pilihan_ganda`, `isian`, `menjodohkan`, `uraian_singkat`).
-   - Untuk soal `pilihan_ganda` tingkat SMP/SD gunakan opsi `A`, `B`, `C`, `D` yang sejajar (`- A. ...`), dan `A`–`E` untuk SMA, dengan pengecoh yang masuk akal (berangkat dari miskonsepsi umum siswa, bukan opsi asal-asalan).
-   - **Standar Format & Gambar**: ikuti standar notasi yang sama dengan `course-04-text` (Unicode untuk rumus kimia sederhana `CO₂`/`H₂O`, atau `$...$` / `$$...$$` untuk matematika/persamaan; cetak miring untuk nama ilmiah). Bila soal membutuhkan stimulus gambar, simpan di `<course_dir>/content/images/` dan tautkan dengan `![alt](images/<file>)`; **jika gambar diambil dari luar, wajib cantumkan link sumber aslinya** di caption gambar dan di `## Referensi`.
-   - **Jangan meletakkan kunci jawaban di sebelah soal latihan.**
-4. **Bagian C: Kunci Jawaban dan Pembahasan** *(wajib bila `params.include_solutions != false`)*
-   - Letakkan terpisah di bagian bawah dokumen dengan kunci jawaban jelas + penjelasan singkat 1–3 kalimat per nomor.
-5. **Referensi**
-   - Cantumkan daftar sumber `[Judul Sumber](URL)` dari `unit.source_citations`.
+### Langkah 4: Kompilasi ke Modul Baca Siswa (`<unit.output_path>`)
+Jalankan script 0-token berikut untuk merender `pool/q*.md` (beserta `examples.md` bila ada) menjadi modul Markdown siswa di `<course_dir>/<unit.output_path>`:
+```bash
+python3 <SKILL_DIR>/scripts/compile_soal_md.py --course-dir "<course_dir>" --unit-id "<unit_id>"
+```
+*(Script ini mengisi placeholder `{{...}}` dengan set angka sampel pertama pada tampilan baca siswa, memisahkan soal dari kunci/pembahasan, serta menjaga `pool/q*.md` tetap utuh untuk `exam-solution-generator` / `exam-blocknote-converter`.)*
 
-*(Catatan opsional: jika di kemudian hari soal perlu diekspor/diperluas ke format bank soal satu-file-per-soal `ori/new_qXX.md`, gunakan skill `exam-question-extender` terhadap soal yang sudah dibuat ini.)*
-
-### Langkah 4: Tandai Status Selesai
+### Langkah 5: Validasi DB (Opsional jika `exam-solution-generator` terpasang) & Tandai Selesai
 ```bash
 python3 <SKILL_DIR>/scripts/unit_helper.py mark --course-dir "<course_dir>" --unit-id "<unit_id>" --status done
 ```

@@ -10,6 +10,7 @@ Skill ini mengerjakan unit bertipe **`TIPE_VIDEO`** dari `<course_dir>/course_pl
 ## Prasyarat Input
 - `<course_dir>/course_plan.json` (hasil dari `course-03-split`).
 - Target `unit_id` bertipe `TIPE_VIDEO`.
+- **Standar Penulisan Global:** Baca [writing_standards.md](references/writing_standards.md) agar voiceover dan teks layar konsisten secara bahasa (EYD, ramah tanpa basa-basi pembuka klise, anti-slang mekanis), notasi ilmiah, dan visual.
 
 ---
 
@@ -36,9 +37,10 @@ Susun naskah video yang ringkas, visual, dan nyaman didengar (bukan paragraf buk
    Sajikan dalam tabel atau blok berurutan dari pembuka (*hook*), inti konsep visual, contoh kontras/pengecoh, hingga ringkasan penutup:
    `| Beat | Waktu | Visual & Animasi di Layar | Narasi (Voiceover) | Teks Layar / Subtitle |`
    - Hitung estimasi waktu secara realistis (~2–2,5 kata Bahasa Indonesia per detik untuk voiceover yang nyaman).
-   - Gunakan format penulisan standar (nama ilmiah bercetak miring, rumus kimia sederhana dengan Unicode atau `$...$` bila memang rumus matematika/persamaan).
+   - **Standar Bahasa Global di Naskah & Teks Layar:** patuhi [writing_standards.md](references/writing_standards.md) — **dilarang** basa-basi klise (*"Halo adik-adik!"*) dan **dilarang** slang tidak ilmiah di voiceover (mis. jangan bilang *"angka 3 langsung dicoret"* atau *"masuk ke perut fungsi"*; pakai istilah matematis/ilmiah sederhana yang tetap tepat). Cetak miring nama ilmiah, gunakan Unicode `CO₂`/`H₂O` untuk rumus sederhana atau `$...$`/`$$...$$` untuk rumus matematika, dan dilarang HTML mentah.
 3. **Daftar Kebutuhan Aset Visual**
-   - Daftar singkat ikon/diagram/ilustrasi yang diperlukan untuk tiap beat.
+   - Daftar singkat ikon/diagram/grafik/ilustrasi yang diperlukan untuk tiap beat.
+   - Untuk beat yang memuat grafik fungsi, diagram Kartesius, geometri, atau data, rekomendasikan pembuatan aset berbasis **ECharts JSON (`render_echarts.cjs`)**; untuk ilustrasi proses/biologi/objek nyata gunakan `school-illustration-2d` / `image-generator`.
 4. **Referensi**
    - Cantumkan daftar sumber `[Judul Sumber](URL)` dari `unit.source_citations`.
 

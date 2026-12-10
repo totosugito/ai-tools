@@ -10,6 +10,7 @@ Skill ini mengerjakan unit bertipe **`TIPE_TEXT`** dari `<course_dir>/course_pla
 ## Prasyarat Input
 - `<course_dir>/course_plan.json` (hasil dari `course-03-split`).
 - Target `unit_id` (atau bab tertentu / semua unit `TIPE_TEXT` berstatus `"planned"`).
+- **Standar Penulisan Global:** Baca [writing_standards.md](references/writing_standards.md) sebelum menulis agar patuh aturan EYD, anti-slang mekanis, callout BlockNote, LaTeX vertikal, larangan HTML, dan routing grafik/ilustrasi.
 
 ---
 
@@ -38,17 +39,23 @@ Susun materi dalam Bahasa Indonesia yang jelas, runtut, dan sesuai `target_level
    - **Tujuan Pembelajaran**: 2–3 poin singkat yang ingin dicapai siswa.
 2. **Pengantar Singkat**
    - Contoh nyata atau pertanyaan pemantik yang dekat dengan keseharian siswa.
-3. **Pembahasan Materi**
+3. **Pembahasan Materi & Blok Callout Ramah View**
    - Gunakan sub-judul (`##`, `###`), poin-poin rapi, dan penekanan istilah penting (`**istilah**`).
-   - Jika `params.include_table == true`, sertakan **tabel perbandingan** yang jelas dan ringkas.
-   - **Dukungan Gambar (`content/images/`)**:
-     - Periksa gambar yang ada di `sources/web/articles/images/` **hanya sebagai referensi** — **jangan** memakai gambar beresolusi rendah/buram, berbahasa asing yang membingungkan, atau mengandung watermark/logo (mis. logo situs komersial).
-     - Jika sub-bab membutuhkan ilustrasi visual dan gambar referensi tidak layak, carilah gambar berlisensi bebas/gratis atau generate ilustrasi bersih (mis. via subagent `image-generator` atau skill `school-illustration-2d`).
-     - Simpan gambar terpilih ke `<course_dir>/content/images/<nama_jelas>.png` dan tautkan di Markdown sebagai `![alt deskriptif](images/<nama_jelas>.png)`.
-     - **Wajib Atribusi Gambar Eksternal:** Jika gambar berasal dari sumber luar (baik dari `sources/web/articles/images/` maupun pencarian gambar berlisensi bebas di internet), **wajib tuliskan link sumber aslinya** pada caption di bawah gambar (`*Sumber gambar: [Nama/Sumber](URL)*`) serta cantumkan di bagian **`## Referensi`**. Jika gambar dibuat sendiri secara internal (`image-generator` / `school-illustration-2d`), cantumkan keterangan `*Ilustrasi internal*`.
-4. **Standar Format Penulisan**
-   - Rumus kimia sederhana di dalam teks naratif (seperti `CO₂`, `H₂O`, `O₂`) gunakan subscript Unicode agar tampil bersih di semua Markdown viewer tanpa plugin KaTeX; gunakan LaTeX (`$...$` / `$$...$$`) hanya jika ada persamaan matematika, pecahan, atau reaksi kimia yang memang membutuhkannya, dan pastikan konsisten dalam satu dokumen.
-   - Gunakan penekanan `**istilah**` untuk konsep kunci dan `*Nama ilmiah*` bercetak miring untuk takson/spesies binomial.
+   - Jika `params.include_table == true`, sertakan **tabel perbandingan GFM Markdown** yang jelas dan ringkas (**dilarang** tag `<table>` HTML).
+   - **Callout Ramah View (Kompatibel BlockNote):** sisipkan blok `> **Tip:** ...`, `> **Info:** ...`, `> **Peringatan:** ...` (peringatan miskonsepsi umum), atau `> **Sukses:** ...` bila relevan agar tampilan nyaman dipindai dan tidak berupa dinding teks.
+   - **Dukungan Multi-Visual & Grafik (`content/images/`) — Anti-Monoton:**
+     - Satu modul **tidak harus hanya 1 gambar**; sisipkan **1–3 visual bermakna** tepat di bagian penjelasan yang memang terbantu oleh visualisasi (jangan menumpuk gambar di akhir tanpa penjelasan).
+     - **Grafik fungsi, diagram Kartesius, geometri, vektor, & grafik data:** **wajib** buat memakai ECharts JSON + `render_echarts.cjs` (alur `exam-auto-illustrator` / `exam-chart-spec-processor`), **bukan** prompt gambar AI biasa dan **bukan** `<svg>` manual. Sinkronkan label notasi (`g1`, `g2`) & warna garis dengan teks narasi.
+     - **Diagram bagian/anatomi, siklus, & perbandingan konsep:** **wajib** gunakan skill **`school-illustration-2d`** (`annotated-callout` untuk bagian/organ lengkap titik penanda + garis 2 segmen bersiku + container ber-`sublabel`, `versus-split`, atau `cycle`) dengan menyimpan asset bank di `<course_dir>/asset-bank/` — **jangan** menyuruh `image-generator` menggambar ilustrasi berlabel teks secara langsung agar bebas typo dan rapi. Untuk foto nyata/suasana umum atau sumber eksternal, periksa `sources/web/articles/images/` (tolak buram/watermark/label asing) atau cari gambar berlisensi bebas.
+     - Simpan semua gambar ke `<course_dir>/content/images/<nama_jelas>.png` dan tautkan sebagai `![Deskripsi ringkas dan jelas tentang isi gambar](images/<nama_jelas>.png)`.
+     - **Wajib Caption Informatif & Transparansi Asal Gambar:** tepat di bawah gambar, tuliskan deskripsi apa yang digambarkan **beserta asal pembuatannya** (dilarang hanya menulis `*Ilustrasi internal*` saja):
+       - Dari `school-illustration-2d`: `*Gambar: <Deskripsi isi/bagian pada gambar>. (Diagram 2D internal; ilustrasi dasar dibuat dengan AI)*`
+       - Langsung dari AI (`image-generator`): `*Gambar: <Deskripsi isi gambar>. (Ilustrasi dibuat dengan AI)*`
+       - Dari ECharts: `*Gambar: <Deskripsi grafik/sumbu/data>. (Grafik ECharts internal)*`
+       - Dari sumber luar: `*Gambar: <Deskripsi isi gambar>. (Sumber: [Nama/Sumber](URL))*` (plus cantumkan URL di `## Referensi`).
+4. **Standar Bahasa & Format Penulisan**
+   - Ikuti penuh [writing_standards.md](references/writing_standards.md): Bahasa Indonesia baku sesuai EYD, nada guru ramah tanpa basa-basi pembuka klise (*"Halo adik-adik!"*), serta **dilarang slang mekanis** (*"dicoret"*, *"masuk ke perut fungsi"*, *"kurva tabrakan"*).
+   - Rumus kimia sederhana dalam narasi gunakan subscript Unicode (`CO₂`, `H₂O`, `O₂`); persamaan matematika/reaksi kompleks gunakan `$...$` atau `$$\begin{aligned} ... \end{aligned}$$` vertikal (maksimal 1 `=` per baris, tanpa `\quad \text{...}`, tanpa elipsis malas `...`). Cetak miring `*Nama ilmiah*`.
 5. **Rangkuman** *(wajib bila `params.include_summary == true`)*
    - 3–5 poin inti yang mudah dihafalkan siswa.
 6. **Referensi** *(wajib bila `params.include_references != false`)*

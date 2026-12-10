@@ -76,6 +76,7 @@
             }
           },
           "suggested_skill": { "type": "string" },
+          "questions_dir": { "type": "string" },
           "output_path": { "type": "string", "minLength": 1 },
           "status": {
             "type": "string",

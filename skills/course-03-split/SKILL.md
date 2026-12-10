@@ -43,9 +43,12 @@ Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json):
    - `title`: judul jelas untuk unit tersebut.
    - `brief`: instruksi spesifik tentang apa yang harus dibuat **dan batasan agar tetap di dalam `scope_boundaries`**.
    - `params`: parameter terstruktur sesuai tipe, misalnya:
-     - `TIPE_TEXT`: `{"include_table": true, "include_summary": true, "tone": "edukatif"}`
+     - `TIPE_TEXT`: `{"include_table": true, "include_summary": true, "tone": "edukatif", "min_visuals": 1, "include_callouts": true}`
      - `TIPE_VIDEO`: `{"target_duration_sec": 90, "visual_focus": "..."}`
-     - `TIPE_SOAL`: `{"example_count": 2, "exercise_count": 5, "question_types": ["pilihan_ganda", "isian"], "include_solutions": true}`
+     - `TIPE_SOAL`: `{"display_count": 5, "exercise_count": 8, "example_count": 2, "question_types": ["multiple_choice", "multiple_select", "statement_reasoning"], "difficulty_mix": {"easy": 3, "medium": 3, "hard": 2}, "visual_question_min": 1, "include_solutions": true}`
+       - **Aturan Auto-Grading DB:** Gunakan **hanya** tipe soal yang dapat dinilai otomatis (`multiple_choice`, `multiple_select`, `statement_reasoning`). **Abaikan `essay` dan `isian` bebas** karena menyulitkan penghitungan skor otomatis.
+       - **Aturan Kuota & Rotasi Soal:** Aplikasi menampilkan `display_count: 5` soal per sesi. Tetapkan `exercise_count` (ukuran pool bank soal) **minimal `5`**; targetkan **`8–10+`** pada sub-bab yang materinya kaya serta pada **Evaluasi Bab** / **Evaluasi Akhir Course** untuk rotasi soal. Untuk sub-bab yang sangat sempit dan berisiko duplikat bila dipaksakan 10, cukup gunakan `5–7` soal unik berkualitas tinggi.
+   - `questions_dir` *(direkomendasikan untuk `TIPE_SOAL`)*: direktori penyimpanan file per-soal berformat DB (`solution-format-spec.md`), misalnya `content/soal/<bab:02d>_<subbab:02d>` (berisi `pool/q01.md` ... `qNN.md` + opsional `examples.md`). Untuk Evaluasi Bab pakai `content/soal/<bab:02d>_99` dan Evaluasi Akhir Course pakai `content/soal/99_00`.
    - `source_files`: salinan `source_refs` dari sub-bab terkait (relatif terhadap `<course_dir>`).
    - `source_citations`: salinan metadata sitasi (`id`, `title`, `url`, `file_path`, termasuk `line_range` dan `focus_sections` bila ada) dari `outline.json` / `sources_manifest.json` agar setiap modul konten yang dihasilkan nanti mencantumkan daftar referensi sumber aslinya sekaligus hemat token saat membaca file besar.
    - `suggested_skill`: nama skill target yang nanti mengeksekusi (mis. `course-04-text`, `course-04-video`, `course-04-soal`).
