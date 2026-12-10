@@ -47,10 +47,11 @@ Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json):
    - `source_files`: salinan `source_refs` dari sub-bab terkait (relatif terhadap `<course_dir>`).
    - `source_citations`: salinan metadata sitasi (`id`, `title`, `url`, `file_path`, termasuk `line_range` dan `focus_sections` bila ada) dari `outline.json` / `sources_manifest.json` agar setiap modul konten yang dihasilkan nanti mencantumkan daftar referensi sumber aslinya sekaligus hemat token saat membaca file besar.
    - `suggested_skill`: nama skill target yang nanti mengeksekusi (mis. `course-04-text`, `course-04-video`, `course-04-soal`).
-   - `output_path`: path relatif yang deterministik di bawah `content/`, misalnya:
-     `content/01_<chapter_slug>/01_<sub_slug>/01_materi.md`
-     `content/01_<chapter_slug>/01_<sub_slug>/02_soal.md`
-   - `status`: `"planned"`
+   - `output_path`: path relatif deterministik di bawah `content/` dengan format **`content/<bab:02d>_<subbab:02d>_<TIPE>_<slug>.md`** (di mana `<TIPE>` adalah akhiran tipe seperti `TEXT`, `SOAL`, `VIDEO`; jika dalam 1 sub-bab ada lebih dari 1 unit bertipe sama, tambahkan nomor urut mis. `..._SOAL_02_<slug>.md`), contoh:
+     - `content/01_01_TEXT_konsep_dan_sistem_5_kingdom.md`
+     - `content/01_01_SOAL_konsep_dan_sistem_5_kingdom.md`
+     - `content/01_01_VIDEO_konsep_dan_sistem_5_kingdom.md`
+   - `status`: `"planned"` (atau `"skipped"` bila user meminta menunda/mengabaikan tipe tertentu seperti video untuk sementara).
 3. Validasi `course_plan.json` dengan menjalankan script validator (ganti `<SKILL_DIR>` dengan path absolut skill ini):
    ```bash
    python3 <SKILL_DIR>/scripts/validate_plan.py --course-dir "<course_dir>"
