@@ -261,7 +261,9 @@ def rewrite_image_paths(text: str, pool_dir: str, out_dir: str) -> str:
         rel_img = os.path.relpath(abs_img, out_dir).replace(os.sep, "/")
         return f"![{alt}]({rel_img})"
 
-    return re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", _rep, text)
+    out = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", _rep, text)
+    # Ensure a blank line follows standalone image lines before caption/prose so Markdown doesn't render caption beside the image
+    return re.sub(r"^(!\[[^\]]*\]\([^)]+\))\n(?=[^\n])", r"\1\n\n", out, flags=re.M)
 
 
 def parse_options(opt_text: str) -> list[tuple[bool, str]]:

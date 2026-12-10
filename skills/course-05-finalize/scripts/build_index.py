@@ -76,6 +76,7 @@ def build_index(
     if resolved_cover:
         lines.extend([
             f"![Cover {plan['course_title']}]({resolved_cover})",
+            "",
         ])
         cov_src = cover_source or plan.get("cover_source_url")
         if cov_src:

@@ -141,8 +141,28 @@ def _check_images_and_captions(
                 img_abs = os.path.normpath(os.path.join(base_dir, img_ref))
                 if not os.path.exists(img_abs):
                     errors.append(f"{label}: broken local image link '{img_ref}' -> expected at {img_abs}")
+                else:
+                    try:
+                        from PIL import Image
+
+                        with Image.open(img_abs) as im:
+                            iw, _ = im.size
+                        if iw < 400:
+                            msg = f"{label}: image '{img_ref}' width={iw}px is below 400px minimum"
+                            (errors if strict_db else warnings).append(msg)
+                    except Exception:
+                        pass
             if len(alt) < 10:
                 warnings.append(f"{label}: image alt text '{alt}' is short (<10 chars); use descriptive alt text")
+
+            # Prevent inline side-by-side layout: image must sit on its own line followed by a blank line
+            trailing = line[m.end():].strip()
+            if trailing:
+                msg = f"{label}: text follows image '{img_ref}' on the same line (renders beside image)"
+                (errors if strict_db else warnings).append(msg)
+            elif idx + 1 < len(lines) and lines[idx + 1].strip() != "":
+                msg = f"{label}: missing blank line after image '{img_ref}' before caption/text (renders beside image)"
+                (errors if strict_db else warnings).append(msg)
 
             # Inspect next up to 2 non-empty lines for caption
             caption_line = ""

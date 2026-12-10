@@ -27,7 +27,7 @@ Validator akan memeriksa:
 - Kepatuhan **standar global penulisan**: bebas tag HTML mentah (`<table>`/`<div>`), bebas slang mekanis (*"dicoret"*, *"masuk ke perut"*), dan tidak ada rantai persamaan `=` horizontal di dalam `$$...$$`.
 - Untuk `TIPE_SOAL` siap-DB (`questions_dir/pool/q*.md`): jumlah pool `>= 5` dan cocok dengan `params.exercise_count`, tipe auto-grading valid (`multiple_choice`, `multiple_select`, `statement_reasoning`, tanpa `essay`), anti-duplikat stem soal, kelengkapan `variableFormulas`, tidak bocor huruf opsi di pembahasan, serta sinkron dengan file Markdown terkompilasi.
 - Keberadaan tabel GFM/rangkuman di `TIPE_TEXT` sesuai `params`, storyboard di `TIPE_VIDEO`, serta `## Referensi` beserta URL dari `source_citations`.
-- Keberadaan file gambar lokal yang ditautkan (`![alt deskriptif](images/...)` maupun `../../../images/...`) beserta caption informatif yang menjelaskan isi gambar + asal pembuatannya (AI, ECharts, atau `[Sumber](URL)`).
+- Keberadaan file gambar lokal yang ditautkan (`![alt deskriptif](images/...)` maupun `../../../images/...`), lebar minimal `>= 400 px`, **baris kosong pemisah** sebelum caption (agar teks tidak muncul di kanan gambar), serta caption informatif yang menjelaskan isi gambar + asal pembuatannya (AI, ECharts, atau `[Sumber](URL)`).
 
 Jika masih ada error atau unit `"planned"`, perbaiki unit bersangkutan menggunakan `course-04-*` terlebih dahulu.
 
