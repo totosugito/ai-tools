@@ -1,6 +1,6 @@
 ---
 name: course-04-text
-description: Mengisi unit bertipe TIPE_TEXT dari course_plan.json menjadi modul materi/rangkuman pelajaran Markdown terstruktur lengkap dengan tabel, ringkasan, dan daftar referensi. Gunakan setelah course_plan.json disetujui untuk mengerjakan satu unit atau satu bab TIPE_TEXT.
+description: Tulis modul materi TIPE_TEXT Markdown terstruktur (tabel, callout, visual proporsional, referensi) dari course_plan.json.
 ---
 
 # Course 04 Text: Generate Lesson Text Module (`TIPE_TEXT`)
@@ -9,7 +9,8 @@ Mengerjakan unit **`TIPE_TEXT`** dari `<course_dir>/course_plan.json` secara ter
 
 ## Prasyarat & Referensi Wajib
 - `<course_dir>/course_plan.json` (hasil `course-03-split`) dan target `unit_id`.
-- Baca [writing_standards.md](references/writing_standards.md) sebelum menulis (aturan tunggal untuk bahasa/EYD, anti-slang, callout BlockNote, LaTeX vertikal, larangan HTML, routing visual, `theme.json`, dan caption).
+- Baca [writing_standards.md](references/writing_standards.md) sebelum menulis (bahasa/EYD, anti-slang, callout BlockNote, LaTeX vertikal, larangan HTML, full URL).
+- Baca [visual_standards.md](references/visual_standards.md) saat `illustration_pct > 0` atau unit butuh gambar (routing ECharts/diagram, `theme.json`, granularitas `full`/`per_item_icon`/`per_item_spot`, 4 tier ukuran, caption).
 - Baca [grade_profiles.md](references/grade_profiles.md) untuk menyesuaikan porsi visual (`min_visuals`), panjang kalimat, dan gaya bahasa sesuai `grade_profile` (`SD`/`SMP`/`SMA`/`UMUM`).
 
 ---
@@ -35,7 +36,7 @@ Perhatikan `target_level`, `grade_profile`, `illustration_pct`, `scope_boundarie
 Susun modul sesuai [writing_standards.md](references/writing_standards.md) dengan struktur:
 1. **Header & Tujuan Belajar:** Judul (`# ...`), keterangan singkat `target_level`, dan 2–3 poin tujuan belajar.
 2. **Pengantar Singkat:** Pertanyaan pemantik atau contoh nyata dekat dengan siswa.
-3. **Pembahasan Materi:** Sub-judul rapi (`##`, `###`), penekanan `**istilah**`, callout BlockNote bila relevan, tabel GFM Markdown bila `params.include_table == true`, dan 1–3 visual bermakna sesuai routing visual & `theme.json` di [writing_standards.md](references/writing_standards.md).
+3. **Pembahasan Materi:** Sub-judul rapi (`##`, `###`), penekanan `**istilah**`, callout BlockNote bila relevan, tabel GFM Markdown bila `params.include_table == true`, dan visual bermakna sesuai [visual_standards.md](references/visual_standards.md) (bila `illustration_pct > 0`).
 4. **Rangkuman** *(wajib bila `params.include_summary == true`)*: 3–5 poin inti ringkas.
 5. **Referensi** *(wajib bila `params.include_references != false`)*: Daftar `[Judul Sumber](URL)` persis dari `unit.source_citations` (wajib full URL halaman, bukan hanya domain) tanpa mengarang atau mengubah URL.
 

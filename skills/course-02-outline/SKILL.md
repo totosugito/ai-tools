@@ -1,6 +1,6 @@
 ---
 name: course-02-outline
-description: Merangkum bahan lokal dan referensi web yang sudah lolos kurasi (course-01-collect) menjadi struktur silabus course (outline.json dan outline.md) sebelum dipecah menjadi unit bertipe. Gunakan setelah sumber dikurasi atau saat merevisi susunan bab/sub-bab course.
+description: Susun struktur silabus course (outline.json & outline.md) dari sumber approved course-01-collect sebelum pemecahan unit.
 ---
 
 # Course 02: Synthesize Course Outline

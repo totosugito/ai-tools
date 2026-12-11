@@ -1,6 +1,6 @@
 ---
 name: course-03-split
-description: Memecah struktur course yang sudah disetujui (outline.json dari course-02-outline) menjadi daftar unit bertipe seperti TIPE_TEXT, TIPE_VIDEO, dan TIPE_SOAL dalam course_plan.json. Gunakan setelah outline.json disetujui atau saat ingin mengubah komposisi tipe konten course.
+description: Pecah outline.json yang disetujui menjadi daftar unit bertipe (TIPE_TEXT, TIPE_SOAL, TIPE_VIDEO) di course_plan.json.
 ---
 
 # Course 03: Split Course into Typed Units
@@ -45,9 +45,7 @@ Buat daftar unit sesuai skema [plan_schema.json](references/plan_schema.json) da
    - `params`: parameter terstruktur sesuai tipe, misalnya:
      - `TIPE_TEXT`: `{"include_table": true, "include_summary": true, "tone": "edukatif", "min_visuals": 1, "include_callouts": true}` *(sesuaikan `min_visuals` dengan `illustration_pct` di `grade_profiles.md`; untuk default `grade_profile: "SD"` `75%`, set `min_visuals: 2` dan rencanakan 1 banner `peta_materi*` di `content/images/`)*
      - `TIPE_VIDEO`: `{"target_duration_sec": 90, "visual_style": "..."}`
-     - `TIPE_SOAL`: `{"display_count": 5, "exercise_count": 8, "example_count": 2, "question_types": ["multiple_choice", "multiple_select", "statement_reasoning"], "difficulty_mix": {"easy": 3, "medium": 3, "hard": 2}, "visual_question_min": 1, "include_solutions": true}` *(sesuaikan `visual_question_min` dengan `illustration_pct` di `grade_profiles.md`; untuk default `grade_profile: "SD"` `75%`, set `visual_question_min: 2`)*
-       - **Aturan Auto-Grading DB:** Gunakan **hanya** tipe soal yang dapat dinilai otomatis (`multiple_choice`, `multiple_select`, `statement_reasoning`). **Abaikan `essay` dan `isian` bebas** karena menyulitkan penghitungan skor otomatis.
-       - **Aturan Kuota & Rotasi Soal:** Aplikasi menampilkan `display_count: 5` soal per sesi. Tetapkan `exercise_count` (ukuran pool bank soal) **minimal `5`**; targetkan **`8–10+`** pada sub-bab yang materinya kaya serta pada **Evaluasi Bab** / **Evaluasi Akhir Course** untuk rotasi soal. Untuk sub-bab yang sangat sempit dan berisiko duplikat bila dipaksakan 10, cukup gunakan `5–7` soal unik berkualitas tinggi.
+     - `TIPE_SOAL`: `{"display_count": 5, "exercise_count": 8, "example_count": 2, "question_types": ["multiple_choice", "multiple_select", "statement_reasoning"], "difficulty_mix": {"easy": 3, "medium": 3, "hard": 2}, "visual_question_min": 1, "include_solutions": true}` *(sesuaikan `visual_question_min` dengan `illustration_pct` di `grade_profiles.md`; hanya tipe auto-grading DB `multiple_choice`/`multiple_select`/`statement_reasoning` tanpa `essay`; pool `exercise_count >= 5`, target `8–10+` untuk rotasi `display_count: 5`, atau `5–7` jika sub-bab sempit — lihat [db_question_spec.md](../course-04-soal/references/db_question_spec.md))*
    - `questions_dir` *(direkomendasikan untuk `TIPE_SOAL`)*: direktori penyimpanan file per-soal berformat DB (`db_question_spec.md`, kompatibel dengan `solution-format-spec`), misalnya `content/soal/<bab:02d>_<subbab:02d>` (berisi `pool/q01.md` ... `qNN.md` + opsional `examples.md`). Untuk Evaluasi Bab pakai `content/soal/<bab:02d>_99` dan Evaluasi Akhir Course pakai `content/soal/99_00`.
    - `source_files`: salinan `source_refs` dari sub-bab terkait (relatif terhadap `<course_dir>`).
    - `source_citations`: salinan metadata sitasi (`id`, `title`, `url`, `file_path`, termasuk `line_range` dan `focus_sections` bila ada) dari `outline.json` / `sources_manifest.json` agar setiap modul konten yang dihasilkan nanti mencantumkan daftar referensi sumber aslinya sekaligus hemat token saat membaca file besar.

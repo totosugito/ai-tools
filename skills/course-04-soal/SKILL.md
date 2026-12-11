@@ -1,6 +1,6 @@
 ---
 name: course-04-soal
-description: Mengisi unit bertipe TIPE_SOAL dari course_plan.json menjadi bank soal DB-ready (auto-grading only, minimal 5 soal untuk rotasi) beserta pembahasan pedagogis dan modul Markdown terkompilasi. Gunakan setelah course_plan.json siap.
+description: Buat bank soal TIPE_SOAL siap-DB (auto-grading, minimal 5 soal, pembahasan) dan kompilasi Markdown dari course_plan.json.
 ---
 
 # Course 04 Soal: Generate DB-Ready Question Pool (`TIPE_SOAL`)
@@ -8,9 +8,10 @@ description: Mengisi unit bertipe TIPE_SOAL dari course_plan.json menjadi bank s
 Mengerjakan unit **`TIPE_SOAL`** dari `<course_dir>/course_plan.json` ke format **siap-DB** lalu mengompilasinya menjadi modul Markdown siswa.
 
 ## Prasyarat & Referensi Wajib
-1. [writing_standards.md](references/writing_standards.md) — Aturan tunggal bahasa/EYD, anti-slang, LaTeX vertikal, larangan HTML, callout BlockNote, routing visual, `theme.json`, dan caption.
-2. [grade_profiles.md](references/grade_profiles.md) — Porsi visual soal (`visual_question_min`), jumlah opsi PG, dan keringkasan bahasa sesuai `grade_profile` (`SD`/`SMP`/`SMA`/`UMUM`).
-3. [db_question_spec.md](references/db_question_spec.md) — Spesifikasi format DB-ready (`multiple_choice`, `multiple_select`, `statement_reasoning`, `variableFormulas`, struktur pembahasan tanpa huruf opsi).
+1. [writing_standards.md](references/writing_standards.md) — Aturan bahasa/EYD, anti-slang, LaTeX vertikal, larangan HTML, callout BlockNote, dan full URL.
+2. [visual_standards.md](references/visual_standards.md) — Pemicu visual soal, routing ECharts/diagram, `theme.json`, 4 tier ukuran, dan caption *(baca saat `illustration_pct > 0` atau soal bervisual)*.
+3. [grade_profiles.md](references/grade_profiles.md) — Porsi visual soal (`visual_question_min`), jumlah opsi PG, dan keringkasan bahasa sesuai `grade_profile` (`SD`/`SMP`/`SMA`/`UMUM`).
+4. [db_question_spec.md](references/db_question_spec.md) — Spesifikasi format DB-ready (`multiple_choice`, `multiple_select`, `statement_reasoning`, `variableFormulas`, struktur pembahasan tanpa huruf opsi).
 
 ---
 
@@ -33,7 +34,7 @@ Perhatikan `target_level`, `grade_profile`, `illustration_pct`, `scope_boundarie
 ### Langkah 3: Tulis Bank Soal (`<questions_dir>/pool/q01.md` ... `qNN.md`)
 1. **Tipe Auto-Grading Saja:** Hanya `multiple_choice`, `multiple_select`, atau `statement_reasoning` (abaikan isian bebas/`essay`).
 2. **Kuota & Anti-Duplikat:** Buat `exercise_count` minimal 5 soal (target **8–10+ soal** jika materi memadai untuk rotasi `display_count`; jangan memaksakan duplikat pada sub-bab sempit). Pastikan tidak ada dua soal berpola identik.
-3. **Visual Soal (`params.visual_question_min`):** Sisipkan soal bergambar/grafik/tabel mengikuti routing visual, `theme.json`, dan aturan penempatan `## Soal` di [writing_standards.md](references/writing_standards.md).
+3. **Visual Soal (`params.visual_question_min`):** Sisipkan soal bergambar/grafik/tabel mengikuti [visual_standards.md](references/visual_standards.md) (penempatan di `## Soal`, tanpa diulang di `## Pembahasan`).
 4. **Parameterisasi & Pembahasan:** Terapkan penuh [db_question_spec.md](references/db_question_spec.md) (minimal 5 set `variables` untuk hitungan, MathJS murni tanpa ternary/Math., `variableFormulas: null` untuk konseptual, serta larangan menyebut huruf opsi seperti `"opsi A"`).
 5. *(Opsional)* Jika `params.example_count > 0`, tulis contoh pembuka di `<course_dir>/<questions_dir>/examples.md` terpisah dari `pool/`.
 

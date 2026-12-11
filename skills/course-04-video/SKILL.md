@@ -1,6 +1,6 @@
 ---
 name: course-04-video
-description: Mengisi unit bertipe TIPE_VIDEO dari course_plan.json menjadi naskah & storyboard video pembelajaran terstruktur lengkap dengan narasi, visual cue, dan daftar referensi. Dapat dilanjutkan ke school-video-illustrator jika ingin dirender menjadi MP4.
+description: Susun naskah & storyboard video pembelajaran TIPE_VIDEO (tabel beat, narasi, daftar aset) dari course_plan.json.
 ---
 
 # Course 04 Video: Generate Video Script & Storyboard (`TIPE_VIDEO`)
@@ -9,7 +9,8 @@ Mengerjakan unit **`TIPE_VIDEO`** dari `<course_dir>/course_plan.json` menjadi *
 
 ## Prasyarat & Referensi Wajib
 - `<course_dir>/course_plan.json` dan target `unit_id` bertipe `TIPE_VIDEO`.
-- Baca [writing_standards.md](references/writing_standards.md) sebelum menulis (aturan tunggal bahasa/EYD, anti-slang voiceover, notasi ilmiah, LaTeX, larangan HTML, dan routing aset visual).
+- Baca [writing_standards.md](references/writing_standards.md) sebelum menulis (bahasa/EYD, anti-slang voiceover, notasi ilmiah, LaTeX, larangan HTML, full URL).
+- Baca [visual_standards.md](references/visual_standards.md) saat `illustration_pct > 0` untuk merencanakan daftar aset visual & `theme.json`.
 - Baca [grade_profiles.md](references/grade_profiles.md) untuk menyesuaikan tempo narasi, ikon/metafora visual, dan gaya `theme.json` sesuai `grade_profile`.
 
 ---
@@ -35,7 +36,7 @@ Susun naskah visual yang nyaman didengar sesuai [writing_standards.md](reference
 1. **Informasi Produksi & Ringkasan Desain:** Judul, `target_level`, `Status Produksi: Desain & Naskah (Text/Storyboard — belum dirender ke MP4)`, estimasi durasi, `visual_style`, ringkasan alur gagasan, dan rekomendasi engine opsional (`2d-hierarchy-build`, `2d-versus-split`, `2d-callout-tour`, atau `2d-whiteboard-teach`).
 2. **Tabel Storyboard per Beat** (`~2–2,5 kata/detik` untuk voiceover):
    `| Beat | Waktu | Visual & Animasi di Layar | Narasi (Voiceover) | Teks Layar / Subtitle |`
-3. **Daftar Kebutuhan Aset Visual:** Petakan ikon/grafik/ilustrasi per beat mengikuti routing aset (ECharts vs `school-illustration-2d` / `image-generator`) di [writing_standards.md](references/writing_standards.md).
+3. **Daftar Kebutuhan Aset Visual:** Petakan ikon/grafik/ilustrasi per beat mengikuti routing aset di [visual_standards.md](references/visual_standards.md).
 4. **Referensi:** Daftar `[Judul Sumber](URL)` dari `unit.source_citations` (wajib full URL halaman, bukan domain saja).
 
 ### Langkah 4: Tandai Selesai & Catat Provenance (atau Render MP4 Jika Diminta)

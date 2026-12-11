@@ -1,6 +1,6 @@
 ---
 name: course-05-finalize
-description: Memvalidasi seluruh konten hasil course-04-* (teks, soal, video storyboard, gambar, referensi) dan menyusun halaman utama course (README.md) berisi gambar cover, ringkasan course, tujuan pembelajaran, serta daftar isi berurutan.
+description: Validasi akhir seluruh unit course-04-*, optimasi gambar 4 tier, dan bangun README.md pelajar + COURSE_REPORT.md.
 ---
 
 # Course 05 Finalize: Validate Content, Add Cover/Summary & Build Course Index
@@ -22,12 +22,7 @@ python3 <SKILL_DIR>/scripts/validate_content.py --course-dir "<course_dir>" --st
 ```
 *(Gunakan tanpa `--strict-db` bila memvalidasi arsip kursus format lama sebelum migrasi bank soal DB.)*
 
-Validator akan memeriksa:
-- Semua unit berstatus `"done"` memiliki file output yang valid di disk.
-- Kepatuhan **standar global penulisan** & **profil jenjang (`grade_profiles.md`)**: bebas tag HTML mentah (`<table>`/`<div>`), bebas slang mekanis (*"dicoret"*, *"masuk ke perut"*), bebas sapaan klise, **wajib full URL halaman** pada referensi/sumber gambar (bukan domain utama saja), cek kesesuaian jenjang (`target_level`, panjang kalimat, jumlah visual `SD`, & `scope_boundaries.excluded`), serta tidak ada rantai persamaan `=` horizontal, nested `\begin{aligned}`, atau `\quad \text{...}` di dalam `$$...$$`.
-- Untuk `TIPE_SOAL` siap-DB (`questions_dir/pool/q*.md`): jumlah pool `>= 5` dan cocok dengan `params.exercise_count`, tipe auto-grading valid (`multiple_choice`, `multiple_select`, `statement_reasoning`, tanpa `essay`), jumlah opsi dan format `Benar`/`Salah` valid, anti-duplikat stem soal, validasi `variableFormulas` (tanpa ternary/`Math.`, tanpa placeholder tak terdefinisi, tanpa `_{{var}}`, tanpa `{{...}}` di `> **Tip:**`), tidak bocor huruf opsi di pembahasan, stimulus gambar tidak diulang di `## Pembahasan`, validasi `examples.md`, serta sinkron dengan file Markdown terkompilasi berformat berurutan (`### Soal N` → `#### Kunci Jawaban` → `#### Pembahasan: ...`).
-- Keberadaan tabel GFM/rangkuman di `TIPE_TEXT` sesuai `params`, storyboard di `TIPE_VIDEO` (`>= 2` baris beat), serta `## Referensi` beserta URL dari `source_citations`.
-- Keberadaan file gambar lokal yang ditautkan (`![alt deskriptif](images/...)` maupun `../../../images/...`), lebar minimal `>= 400 px` (dikecualikan untuk ikon tabel `icon_*`/`ikon_*` yang dibatasi `<= 128 px` / `<= 40 KB` dengan default `<= 48 px`), peringatan jika ukuran/dimensi melebihi batas proporsional tier, **baris kosong pemisah** sebelum caption (tidak wajib untuk ikon inline di sel tabel), serta caption informatif yang menjelaskan isi gambar + asal pembuatannya (AI, ECharts, atau `[Sumber](URL)`).
+Validator (`validate_content.py --strict-db`) memeriksa secara otomatis: kelengkapan unit `"done"`, kepatuhan `writing_standards.md`, `visual_standards.md` (gambar lokal/ikon tabel, full URL, tier ukuran), `grade_profiles.md`, kontrak bank soal DB & evaluasi aritmetika `variableFormulas` ([db_question_spec.md](../course-04-soal/references/db_question_spec.md)), serta tabel/rangkuman/storyboard/`## Referensi`.
 
 Jika masih ada error atau unit `"planned"`, perbaiki unit bersangkutan menggunakan `course-04-*` terlebih dahulu.
 
