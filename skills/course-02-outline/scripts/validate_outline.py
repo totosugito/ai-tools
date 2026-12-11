@@ -4,6 +4,17 @@ import json
 import os
 import re
 import sys
+from urllib.parse import urlparse
+
+
+def is_full_page_url(url: str) -> bool:
+    """Return True iff url is an http(s) URL pointing to a specific page/resource (not domain-only)."""
+    if not url or not isinstance(url, str):
+        return False
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    return bool(parsed.path.strip("/")) or bool(parsed.query.strip())
 
 
 def load_json(path: str) -> dict:
@@ -103,6 +114,12 @@ def validate_outline(course_dir: str, schema_path: str | None = None, warn_kb: i
                     raise ValueError(f"Unapproved source used in {sid}: {ref}")
 
             citations = sub.get("source_citations", [])
+            for cit in citations:
+                curl = cit.get("url", "")
+                if curl and not is_full_page_url(curl):
+                    raise ValueError(
+                        f"{sid}: source_citation url must be a full page URL (not domain-only): '{curl}'"
+                    )
             cit_by_path = {c.get("file_path"): c for c in citations}
             for ref in refs:
                 cit = cit_by_path.get(ref)

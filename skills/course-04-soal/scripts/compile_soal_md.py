@@ -324,7 +324,12 @@ def parse_options(opt_text: str) -> list[tuple[bool, str]]:
     return opts
 
 
-def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = None) -> str:
+def compile_unit(
+    course_dir: str,
+    unit_id: str,
+    examples_override: str | None = None,
+    split_solutions: bool = False,
+) -> str:
     plan_path = os.path.join(course_dir, "course_plan.json")
     if not os.path.exists(plan_path):
         raise FileNotFoundError(f"course_plan.json not found in {course_dir}")
@@ -366,7 +371,11 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
         "",
         f"- **Jenjang Target:** {plan.get('target_level', '-')}",
         f"- **Bank Soal:** {len(q_files)} soal unik dalam pool (sistem menampilkan **{min(display_count, len(q_files))} soal** per sesi secara acak)",
-        "- **Petunjuk:** Pelajari contoh soal (bila tersedia) pada Bagian A, kerjakan latihan pada Bagian B, lalu periksa kunci jawaban serta pembahasan langkah demi langkah pada Bagian C.",
+        (
+            "- **Petunjuk:** Pelajari contoh soal (bila tersedia) pada Bagian A, kerjakan latihan pada Bagian B, lalu periksa kunci jawaban serta pembahasan langkah demi langkah pada Bagian C."
+            if split_solutions
+            else "- **Petunjuk:** Pelajari contoh soal (bila tersedia) pada Bagian A, lalu kerjakan setiap latihan pada Bagian B yang langsung diikuti kunci jawaban serta pembahasannya secara berurutan."
+        ),
         "",
         "---",
         "",
@@ -380,7 +389,11 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
         lines.extend(["", "---", ""])
 
     lines.extend([
-        f"## Bagian B: Latihan Soal Mandiri (Pool {len(q_files)} Soal)",
+        (
+            f"## Bagian B: Latihan Soal Mandiri (Pool {len(q_files)} Soal)"
+            if split_solutions
+            else f"## Bagian B: Latihan Soal dan Pembahasan Berurutan (Pool {len(q_files)} Soal)"
+        ),
         "",
     ])
 
@@ -409,8 +422,15 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
         opsi_raw = rewrite_image_paths(render_placeholders(sections.get("Opsi", ""), env), pool_dir, out_dir)
         options = parse_options(opsi_raw)
 
-        meta_note = f" *(Tingkat: {diff_lbl}" + (f", {var_count} variasi angka" if var_count else "") + ")*"
-        lines.append(f"### {idx}. {type_lbl}{meta_note}")
+        if split_solutions:
+            meta_note = f" *(Tingkat: {diff_lbl}" + (f", {var_count} variasi angka" if var_count else "") + ")*"
+            lines.append(f"### {idx}. {type_lbl}{meta_note}")
+        else:
+            meta_parts = [f"Tipe: {type_lbl}", f"Tingkat: {diff_lbl}"]
+            if var_count:
+                meta_parts.append(f"{var_count} variasi angka")
+            lines.append(f"### Soal {idx}")
+            lines.append(f"*({' | '.join(meta_parts)})*")
         lines.append("")
         if qtype == "statement_reasoning":
             lines.append("**Pernyataan:**")
@@ -433,7 +453,7 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
                     lines.append(f"- {letters[o_idx]}. {opt_txt}")
         lines.append("")
 
-        # Build Solution entry for Bagian C (keeping original DB rules: no option letters in prose)
+        # Build Solution entry (keeping original DB rules: no option letters in prose)
         correct_texts = [t for ok, t in options if ok]
         correct_str = "; ".join(correct_texts) if correct_texts else "(Lihat pembahasan)"
 
@@ -458,21 +478,33 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
                     file=sys.stderr,
                 )
 
-        solutions_block.append(f"### Pembahasan Soal {idx}")
-        solutions_block.append(f"- **Kunci Jawaban:** {correct_str}")
-        if sol_conceptual:
-            solutions_block.extend(["", "#### Cara Konseptual", "", sol_conceptual])
-        if sol_fast:
-            solutions_block.extend(["", "#### Trik Cepat", "", sol_fast])
-        solutions_block.append("")
+        if split_solutions:
+            solutions_block.append(f"### Pembahasan Soal {idx}")
+            solutions_block.append(f"- **Kunci Jawaban:** {correct_str}")
+            if sol_conceptual:
+                solutions_block.extend(["", "#### Cara Konseptual", "", sol_conceptual])
+            if sol_fast:
+                solutions_block.extend(["", "#### Trik Cepat", "", sol_fast])
+            solutions_block.append("")
+        else:
+            if params.get("include_solutions", True):
+                lines.extend(["#### Kunci Jawaban", "", f"- {correct_str}"])
+                if sol_conceptual:
+                    lines.extend(["", "#### Pembahasan: Cara Konseptual", "", sol_conceptual])
+                if sol_fast:
+                    lines.extend(["", "#### Pembahasan: Trik Cepat", "", sol_fast])
+                lines.append("")
+            if idx < len(q_files):
+                lines.extend(["---", ""])
 
         for m in re.finditer(r"(?:\*Sumber gambar:\s*([^\n*]+)\*|Sumber:\s*(\[[^\]]+\]\([^)]+\)|https?://[^\s)*]+))", raw):
             ref = (m.group(1) or m.group(2) or "").strip()
             if ref and ref not in extra_img_refs:
                 extra_img_refs.append(ref)
 
-    lines.extend(["---", "", "## Bagian C: Kunci Jawaban dan Pembahasan", ""])
-    lines.extend(solutions_block)
+    if split_solutions:
+        lines.extend(["---", "", "## Bagian C: Kunci Jawaban dan Pembahasan", ""])
+        lines.extend(solutions_block)
 
     lines.extend(["---", "", "## Referensi", ""])
     seen_urls: set[str] = set()
@@ -500,10 +532,20 @@ def main() -> int:
     parser.add_argument("--course-dir", required=True, help="Course directory containing course_plan.json")
     parser.add_argument("--unit-id", required=True, help="TIPE_SOAL unit_id to compile")
     parser.add_argument("--examples", default=None, help="Optional path to examples.md override")
+    parser.add_argument(
+        "--split-solutions",
+        action="store_true",
+        help="Use legacy layout separating all questions (Bagian B) from all solutions (Bagian C)",
+    )
     args = parser.parse_args()
 
     try:
-        compile_unit(args.course_dir, args.unit_id, examples_override=args.examples)
+        compile_unit(
+            args.course_dir,
+            args.unit_id,
+            examples_override=args.examples,
+            split_solutions=args.split_solutions,
+        )
         return 0
     except Exception as e:
         print(f"Compile FAILED: {e}", file=sys.stderr)

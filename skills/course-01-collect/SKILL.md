@@ -12,8 +12,9 @@ Skill ini menjalankan **Tahap 1** dari pipeline pembuatan course: mengumpulkan b
 2. **Lokasi folder output** (`<course_dir>`), sesuai permintaan user (mis. `./courses/pembagian_kelas_hewan/`).
 3. **Sumber lokal (opsional)**: path file atau folder modul/catatan yang sudah ada.
 
-## Kebijakan Sumber Eksternal (Text-Only)
+## Kebijakan Sumber Eksternal (Text-Only & Full URL)
 - Untuk referensi dari luar (internet), **hanya ambil artikel web berbasis teks (`text/html` → Markdown)**.
+- **Full URL Wajib:** Setiap URL sumber maupun URL atribusi gambar di `sources_manifest.json` **wajib berupa URL halaman/artikel spesifik** (memiliki path/slug, mis. `https://id.wikipedia.org/wiki/Klasifikasi_makhluk_hidup`), **bukan** domain utama saja (`https://id.wikipedia.org/`).
 - **Jangan mendownload** file PDF, PPT/PPTX, DOC/DOCX, audio, video, atau arsip, serta lewati platform media/slide (`YouTube`, `TikTok`, `Spotify`, `SlideShare`, `Scribd`, dll.) agar tidak memicu file besar, timeout, atau kegagalan parsing.
 - *(Catatan: tipe `TIPE_VIDEO` dan `TIPE_SOAL` pada course nantinya dibuat oleh skill internal dari bahan teks lokal yang sudah terkumpul, bukan dari mengunduh video/audio eksternal.)*
 
@@ -53,7 +54,7 @@ Skill ini menjalankan **Tahap 1** dari pipeline pembuatan course: mengumpulkan b
 
 ### Langkah 2: Rumuskan Topik & Sub-Topik Pencarian Terbaik
 1. Jika istilah topik user kurang presisi secara akademis/kurikulum (mis. *"Jenis makhluk hidup"*), klarifikasi atau normalisasikan ke istilah kurikulum yang tepat (mis. **Klasifikasi Makhluk Hidup — Sistem 5 Kingdom: Monera, Protista, Fungi, Plantae, Animalia**) dan catat penyesuaian ini di laporan kurasi.
-2. Berdasarkan hasil Langkah 1, turunkan **3–6 query pencarian terarah** yang sesuai dengan jenjang dan cakupan (jangan hanya 1 query mentah jika topiknya luas).
+2. Berdasarkan hasil Langkah 1, turunkan **3–6 query pencarian terarah** yang **eksplisit menyertakan jenjang & kurikulum** (mis. `"IPA SMP kelas 7 Kurikulum Merdeka ..."` daripada query terlalu umum) sesuai cakupan.
    - Jika tidak ada bahan lokal sama sekali dan sub-topik belum pasti, lakukan **1 query survei** terlebih dahulu untuk melihat pembagian sub-topik umum dari hasil pencarian (`title` + `snippet`), baru turunkan query terarah per sub-topik.
 3. Tetapkan jumlah hasil yang wajar (`--num-results`, mis. `3`–`5` per query) agar tidak menumpuk duplikat.
 
@@ -102,13 +103,20 @@ Gunakan script standalone di folder `scripts/` milik skill ini (ganti `<SKILL_DI
    - Jika halaman web menampilkan gerbang anti-bot/CAPTCHA/Cloudflare, `extract.py` akan mendeteksi dan melewatinya secara bersih tanpa mencoba bypass.
 
 ### Langkah 4: Susun Daftar Kurasi (`sources_manifest.json` & `sources_review.md`)
-1. Baca secara ringkas setiap artikel hasil extract di `<course_dir>/sources/web/articles/`.
-2. Lengkapi setiap entri di `sources_manifest.json` sesuai skema [manifest_schema.json](references/manifest_schema.json):
-   - `id`, `type` (`"local"` | `"web"`), `title`, `url` (jika web), `file_path` (relatif terhadap `<course_dir>`), `tag`
+1. Jalankan deteksi kesesuaian jenjang secara deterministik (0 token) pada seluruh sumber yang terkumpul:
+   ```bash
+   python3 <SKILL_DIR>/scripts/manage_manifest.py check-grade \
+     --course-dir "<course_dir>" \
+     --target-level "<jenjang_target>"
+   ```
+2. Baca secara ringkas setiap artikel hasil extract di `<course_dir>/sources/web/articles/`.
+3. Lengkapi setiap entri di `sources_manifest.json` sesuai skema [manifest_schema.json](references/manifest_schema.json):
+   - `id`, `type` (`"local"` | `"web"`), `title`, `url` (jika web — wajib full URL halaman), `file_path` (relatif terhadap `<course_dir>`), `tag`
    - `summary`: ringkasan 2–3 kalimat isi sumber
    - `scope_check`: `extract.py` mengisi `"pending"` secara default; perbarui setelah membaca ringkas menjadi `"in_scope"` | `"partial"` | `"out_of_scope_suspect"` beserta `scope_note` singkat (mis. *"terlalu mendalam / level universitas"*)
+   - `grade_fit` & `allowed_depth`: hasil `check-grade` mengisi `"exact_match"` | `"too_basic"` | `"too_advanced"` | `"mixed_general"`. Untuk sumber umum seperti Wikipedia (`mixed_general`/`too_advanced`) yang faktanya akurat dan tetap ingin dipakai, **wajib isi `allowed_depth`** (mis. *"ambil definisi dan ciri umum SMP saja; potong bahasan molekuler SMA/Kuliah"*).
    - `status`: `"pending_review"` untuk sumber web baru (atau `"approved"` untuk sumber lokal yang dikonfirmasi).
-3. Bangun/perbarui `<course_dir>/sources_review.md` dan validasi manifest secara deterministik:
+4. Bangun/perbarui `<course_dir>/sources_review.md` dan validasi manifest secara deterministik:
    ```bash
    python3 <SKILL_DIR>/scripts/manage_manifest.py review --course-dir "<course_dir>"
    python3 <SKILL_DIR>/scripts/manage_manifest.py validate --course-dir "<course_dir>"

@@ -1,5 +1,7 @@
 import base64
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import struct
@@ -296,6 +298,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
                     "course_title": "Demo",
                     "topic": "Demo",
                     "target_level": "SMP",
+                    "grade_profile": "SMP",
                     "scope_boundaries": {"included": ["A"], "excluded": ["B"]},
                     "units": [
                         {
@@ -320,11 +323,20 @@ class CourseSkillsTestSuite(unittest.TestCase):
                 "| `u_01_01_01` | 1.1 | `TIPE_TEXT` | Materi A | `content/01_01_TEXT_a.md` | `planned` |\n",
             )
             self.assertEqual(uh.cmd_list(tmp, "TIPE_TEXT", "planned"), 0)
-            self.assertEqual(uh.cmd_get(tmp, "u_01_01_01"), 0)
-            self.assertEqual(uh.cmd_mark(tmp, "u_01_01_01", "done"), 0)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(uh.cmd_get(tmp, "u_01_01_01"), 0)
+            self.assertEqual(json.loads(buf.getvalue()).get("grade_profile"), "SMP")
+            # Invalid provenance sum should fail
+            self.assertEqual(uh.cmd_mark(tmp, "u_01_01_01", "done", local_pct=50, web_pct=20, ai_pct=20), 1)
+            self.assertEqual(uh.cmd_mark(tmp, "u_01_01_01", "done", local_pct=60, web_pct=20, ai_pct=20), 0)
 
             plan = uh.load_json(os.path.join(tmp, "course_plan.json"))
             self.assertEqual(plan["units"][0]["status"], "done")
+            self.assertEqual(
+                plan["units"][0]["provenance"],
+                {"local_pct": 60, "web_ref_pct": 20, "ai_pct": 20},
+            )
             with open(os.path.join(tmp, "course_plan.md"), encoding="utf-8") as f:
                 md = f.read()
             self.assertIn("| `done` |", md)
@@ -394,6 +406,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
                         }
                     ],
                     "output_path": "content/01_01_TEXT_sel.md",
+                    "provenance": {"local_pct": 60, "web_ref_pct": 20, "ai_pct": 20},
                     "status": "done",
                 },
                 {
@@ -416,6 +429,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
                         }
                     ],
                     "output_path": "content/01_01_VIDEO_sel.md",
+                    "provenance": {"local_pct": 40, "web_ref_pct": 40, "ai_pct": 20},
                     "status": "done",
                 },
                 {
@@ -445,6 +459,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
                         }
                     ],
                     "output_path": "content/01_01_SOAL_sel.md",
+                    "provenance": {"local_pct": 50, "web_ref_pct": 30, "ai_pct": 20},
                     "status": "done",
                 },
                 {
@@ -700,6 +715,13 @@ class CourseSkillsTestSuite(unittest.TestCase):
             with open(out_abs, encoding="utf-8") as f:
                 compiled = f.read()
 
+            # Sequential layout check: Soal 1 -> Kunci Jawaban -> Cara Konseptual -> Soal 2
+            pos_s1 = compiled.index("### Soal 1")
+            pos_k1 = compiled.index("#### Kunci Jawaban")
+            pos_p1 = compiled.index("#### Pembahasan: Cara Konseptual")
+            pos_s2 = compiled.index("### Soal 2")
+            self.assertTrue(pos_s1 < pos_k1 < pos_p1 < pos_s2)
+
             # Multi-line variableFormulas evaluated: s=20, t=4 -> v=5, s_{4}
             self.assertIn("$s_{4} = 20\\text{ m}$", compiled)
             self.assertIn("$5\\text{ m/s}$", compiled)
@@ -710,6 +732,13 @@ class CourseSkillsTestSuite(unittest.TestCase):
             self.assertNotIn("../../../images/opsi_a.png", compiled)
             # External image attribution from examples.md included in ## Referensi
             self.assertIn("[Wikimedia](https://commons.wikimedia.org/wiki/Example)", compiled)
+
+            # Legacy split_solutions=True mode still works when explicitly requested
+            out_legacy = cs.compile_unit(course_dir, "u_01_01_03", split_solutions=True)
+            with open(out_legacy, encoding="utf-8") as f:
+                legacy_txt = f.read()
+            self.assertIn("## Bagian C: Kunci Jawaban dan Pembahasan", legacy_txt)
+            self.assertIn("### Pembahasan Soal 1", legacy_txt)
 
     def test_08_validate_content_positive_and_negative(self) -> None:
         cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
@@ -836,10 +865,22 @@ class CourseSkillsTestSuite(unittest.TestCase):
         )
         self.assertTrue(any("missing content/soal/01_01/examples.md" in e for e in errs), errs)
 
+        # Sequential compiled soal missing Pembahasan inside Soal 1 block fails strict_db
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            out_abs = cs.compile_unit(course_dir, "u_01_01_03")
+            broken_compiled = read_txt(out_abs).replace("#### Pembahasan: Cara Konseptual", "#### Catatan", 1)
+            write_text(out_abs, broken_compiled)
+            errs, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertTrue(any("Soal 1 missing sequential '#### Pembahasan: Cara Konseptual'" in e for e in errs), errs)
+
     def test_09_build_index(self) -> None:
         bi = load_module("build_index", "course-05-finalize/scripts/build_index.py")
         with tempfile.TemporaryDirectory() as tmp:
             course_dir, _ = self._build_valid_mini_course(tmp)
+            write_bytes(os.path.join(course_dir, "content", "images", "peta_materi_mini.png"), make_png(640, 360))
             sum_file = os.path.join(tmp, "exec_summary.md")
             write_text(sum_file, "Ringkasan eksekutif dari file eksternal.")
             out_readme = bi.build_index(
@@ -852,9 +893,24 @@ class CourseSkillsTestSuite(unittest.TestCase):
                 readme = f.read()
             self.assertIn("Ringkasan eksekutif dari file eksternal.", readme)
             self.assertIn("![Cover Mini Course IPA](content/images/cover_mini.png)", readme)
-            self.assertIn("## Referensi", readme)
-            self.assertIn("https://commons.wikimedia.org/wiki/CoverExample", readme)
+            self.assertIn("## Peta Materi", readme)
+            self.assertIn("![Peta Materi Mini Course IPA](content/images/peta_materi_mini.png)", readme)
+            self.assertIn("## Cara Belajar", readme)
+            self.assertIn("[COURSE_REPORT.md](COURSE_REPORT.md)", readme)
             self.assertIn("*(`planned`)*", readme)
+            # Technical metadata/provenance should live in COURSE_REPORT.md, not clutter student README.md
+            self.assertNotIn("## Ringkasan Sumber Materi & Aset Visual", readme)
+            self.assertNotIn("TIPE_TEXT", readme)
+
+            report_path = os.path.join(course_dir, "COURSE_REPORT.md")
+            self.assertTrue(os.path.exists(report_path))
+            with open(report_path, encoding="utf-8") as f:
+                report = f.read()
+            self.assertIn("## Batas Cakupan", report)
+            self.assertIn("## Ringkasan Sumber Materi & Aset Visual", report)
+            self.assertIn("## Status Unit", report)
+            self.assertIn("## Referensi", report)
+            self.assertIn("https://commons.wikimedia.org/wiki/CoverExample", report)
 
     def test_10_optimize_images_dry_run(self) -> None:
         script = os.path.join(SKILLS_ROOT, "course-05-finalize", "scripts", "optimize_images.py")
@@ -867,6 +923,210 @@ class CourseSkillsTestSuite(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
             self.assertIn("sample.png", res.stdout)
+
+    def test_11_full_url_enforcement(self) -> None:
+        mm = load_module("manage_manifest", "course-01-collect/scripts/manage_manifest.py")
+        vo = load_module("validate_outline", "course-02-outline/scripts/validate_outline.py")
+        vp = load_module("validate_plan", "course-03-split/scripts/validate_plan.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        bi = load_module("build_index", "course-05-finalize/scripts/build_index.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+
+        # 1. manage_manifest rejects domain-only web URL
+        with tempfile.TemporaryDirectory() as tmp:
+            write_text(os.path.join(tmp, "sources", "web", "articles", "a1.md"), "# Artikel\n\nIsi.")
+            mm.save_manifest(
+                tmp,
+                {
+                    "sources": [
+                        {
+                            "id": "web_01",
+                            "type": "web",
+                            "title": "Wiki",
+                            "url": "https://id.wikipedia.org/",
+                            "file_path": "sources/web/articles/a1.md",
+                            "status": "approved",
+                        }
+                    ],
+                    "rejected_urls": [],
+                },
+            )
+            with self.assertRaises(ValueError):
+                mm.validate_manifest(tmp)
+
+        # 2. validate_outline, validate_plan, validate_content, build_index reject domain-only URLs
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            # build_index rejects domain-only cover_source
+            with self.assertRaises(ValueError):
+                bi.build_index(course_dir, cover_source="https://commons.wikimedia.org")
+
+            # validate_content rejects domain-only link inside module
+            t_path = os.path.join(course_dir, "content", "01_01_TEXT_sel.md")
+            with open(t_path, encoding="utf-8") as f:
+                t_txt = f.read()
+            write_text(t_path, t_txt + "\n- [Portal](https://example.org/)\n")
+            errs, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertTrue(any("domain-only" in e for e in errs), errs)
+
+            # validate_plan rejects domain-only source_citation URL
+            plan["units"][0]["source_citations"][0]["url"] = "https://example.org"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            with self.assertRaises(ValueError):
+                vp.validate_plan(course_dir, strict_db=True)
+
+            # validate_outline rejects domain-only source_citation URL
+            with open(os.path.join(course_dir, "outline.json"), encoding="utf-8") as f:
+                outline = json.load(f)
+            outline["chapters"][0]["sub_chapters"][0]["source_citations"] = [
+                {
+                    "id": "web_01",
+                    "title": "Wiki",
+                    "url": "https://id.wikipedia.org",
+                    "file_path": "sources/local/s1.md",
+                }
+            ]
+            write_json(os.path.join(course_dir, "outline.json"), outline)
+            with self.assertRaises(ValueError):
+                vo.validate_outline(course_dir)
+
+    def test_12_grade_level_detection(self) -> None:
+        mm = load_module("manage_manifest", "course-01-collect/scripts/manage_manifest.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            write_text(
+                os.path.join(tmp, "sources", "web", "articles", "smp.md"),
+                "# Modul IPA SMP Kelas 7\n\nMateri sel untuk siswa SMP kelas 7 mudah dipahami.",
+            )
+            write_text(
+                os.path.join(tmp, "sources", "web", "articles", "wiki.md"),
+                "# Klasifikasi\n\nMenurut penelitian filogenetik molekuler dan kuliah mahasiswa S1 di universitas.",
+            )
+            write_text(
+                os.path.join(tmp, "sources", "web", "articles", "adv.md"),
+                "# Kalkulus\n\nPembahasan integral, turunan, diferensial, dan matriks invers untuk universitas.",
+            )
+            mm.save_manifest(
+                tmp,
+                {
+                    "sources": [
+                        {
+                            "id": "web_01",
+                            "type": "web",
+                            "title": "Modul SMP",
+                            "url": "https://example.org/ipa-smp-7",
+                            "file_path": "sources/web/articles/smp.md",
+                            "status": "approved",
+                        },
+                        {
+                            "id": "web_02",
+                            "type": "web",
+                            "title": "Wikipedia Umum",
+                            "url": "https://id.wikipedia.org/wiki/Klasifikasi",
+                            "file_path": "sources/web/articles/wiki.md",
+                            "status": "pending_review",
+                        },
+                        {
+                            "id": "web_03",
+                            "type": "web",
+                            "title": "Kalkulus Univ",
+                            "url": "https://example.org/kalkulus-univ",
+                            "file_path": "sources/web/articles/adv.md",
+                            "status": "pending_review",
+                        },
+                    ],
+                    "rejected_urls": [],
+                },
+            )
+            self.assertEqual(mm.cmd_check_grade(tmp, target_level="SMP Kelas 7"), 0)
+            m = mm.load_manifest(tmp)
+            fits = {s["id"]: s["grade_fit"] for s in m["sources"]}
+            self.assertEqual(fits["web_01"], "exact_match")
+            self.assertEqual(fits["web_02"], "mixed_general")
+            self.assertEqual(fits["web_03"], "too_advanced")
+
+            with open(os.path.join(tmp, "sources_review.md"), encoding="utf-8") as f:
+                rev = f.read()
+            self.assertIn("Grade Fit", rev)
+
+        # validate_content warns on higher-grade marker & scope_boundaries.excluded term
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+            t_path = os.path.join(course_dir, "content", "01_01_TEXT_sel.md")
+            with open(t_path, encoding="utf-8") as f:
+                t_txt = f.read()
+            write_text(
+                t_path,
+                t_txt.replace("## Rangkuman", "Dalam biokimia lanjut dipakai $\\int f(x)\\,dx$.\n\n## Rangkuman"),
+            )
+            errs, warns = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs, [])
+            self.assertTrue(any("higher-grade marker" in w for w in warns), warns)
+            self.assertTrue(any("scope_boundaries.excluded" in w for w in warns), warns)
+
+    def test_13_provenance_summary_and_validation(self) -> None:
+        bi = load_module("build_index", "course-05-finalize/scripts/build_index.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            out_readme = bi.build_index(course_dir, cover_path="content/images/cover_mini.png")
+            report_path = os.path.join(course_dir, "COURSE_REPORT.md")
+            self.assertTrue(os.path.exists(out_readme))
+            with open(report_path, encoding="utf-8") as f:
+                report = f.read()
+            self.assertIn("## Ringkasan Sumber Materi & Aset Visual", report)
+            # Bab 1 average provenance: (60+40+50)/3 = 50% local, (20+40+30)/3 = 30% web, (20+20+20)/3 = 20% ai
+            # Images in Bab 1: diagram_sel.png (AI) + contoh_gb.png (Ref: Wikimedia) = 50% Ref, 50% AI, total 2
+            self.assertIn("| Bab 1: Konsep Dasar | 50% | 30% | 20% | 0% | 50% | 50% | 2 |", report)
+            # Total Course includes cover_mini.png (AI) -> 1 Ref / 3 total = 33% Ref, 67% AI, total 3
+            self.assertIn("| **Total Course** | **50%** | **30%** | **20%** | **0%** | **33%** | **67%** | **3** |", report)
+
+            # Invalid provenance sum fails validate_content
+            plan["units"][0]["provenance"] = {"local_pct": 80, "web_ref_pct": 10, "ai_pct": 5}
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            errs, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertTrue(any("provenance percentages must sum to 100" in e for e in errs), errs)
+
+    def test_14_grade_profile_sd_visual_warnings(self) -> None:
+        vp = load_module("validate_plan", "course-03-split/scripts/validate_plan.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["target_level"] = "SD Kelas 6"
+            plan["grade_profile"] = "SD"
+            plan["units"][3]["status"] = "skipped"
+            # Omit min_visuals / keep visual_question_min=1 to trigger SD profile defaults warnings
+            plan["units"][0]["params"].pop("min_visuals", None)
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            plan_warns = vp.validate_plan(course_dir, strict_db=True)
+            self.assertTrue(any("min_visuals >= 2" in w for w in plan_warns), plan_warns)
+            self.assertTrue(any("visual_question_min >= 2" in w for w in plan_warns), plan_warns)
+
+            plan["units"][2]["params"].pop("visual_question_min", None)
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            errs, content_warns = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs, [])
+            self.assertTrue(any("grade_profile='SD'" in w and "visual(s)" in w for w in content_warns), content_warns)
+            self.assertTrue(any("grade_profile='SD'" in w and "visual question(s)" in w for w in content_warns), content_warns)
 
 
 if __name__ == "__main__":

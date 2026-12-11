@@ -22,9 +22,12 @@ Skill ini menjalankan **Tahap 2** dari pipeline pembuatan course: menyusun bahan
 ### Langkah 1: Baca & Petakan Bahan Terkurasi
 1. Baca `<course_dir>/sources_manifest.json`.
 2. Baca file-file sumber yang berstatus `"approved"` (mulai dari sumber lokal sebagai pegangan utama jika ada, lalu sumber web).
-3. Catat:
+3. **Jangkar Kurikulum Lokal & Batas Kedalaman Sumber Luar:**
+   - Jika terdapat bahan lokal sesuai kurikulum (buku ajar/modul sekolah), posisikan sebagai **jangkar cakupan utama**: referensi web hanya boleh melengkapi penjelasan di dalam `scope_boundaries.included` dan **tidak boleh** menambah bab/sub-bab di luar jenjang buku lokal.
+   - Untuk sumber web berstatus `grade_fit: "mixed_general"` atau `"too_advanced"` (mis. artikel Wikipedia), patuhi `allowed_depth` dan pangkas bagian jenjang atas memakai `line_range` & `focus_sections`.
+4. Catat:
    - **Jenjang / target audiens** yang paling konsisten dengan bahan.
-   - **Batas cakupan (`scope_boundaries`)**: konsep apa yang wajib masuk (`included`) dan konsep apa yang sengaja tidak dibahas (`excluded`) agar tidak melebar.
+   - **Batas cakupan (`scope_boundaries`)**: konsep apa yang wajib masuk (`included`) dan konsep/topik jenjang di atasnya yang sengaja tidak dibahas (`excluded`) agar tidak melebar.
 
 ### Langkah 2: Susun Struktur Course (`outline.json` & `outline.md`)
 1. Rancang struktur course sesuai skema di [outline_schema.json](references/outline_schema.json):

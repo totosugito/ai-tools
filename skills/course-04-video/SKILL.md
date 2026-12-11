@@ -10,6 +10,7 @@ Mengerjakan unit **`TIPE_VIDEO`** dari `<course_dir>/course_plan.json` menjadi *
 ## Prasyarat & Referensi Wajib
 - `<course_dir>/course_plan.json` dan target `unit_id` bertipe `TIPE_VIDEO`.
 - Baca [writing_standards.md](references/writing_standards.md) sebelum menulis (aturan tunggal bahasa/EYD, anti-slang voiceover, notasi ilmiah, LaTeX, larangan HTML, dan routing aset visual).
+- Baca [grade_profiles.md](references/grade_profiles.md) untuk menyesuaikan tempo narasi, ikon/metafora visual, dan gaya `theme.json` sesuai `grade_profile`.
 
 ---
 
@@ -35,10 +36,10 @@ Susun naskah visual yang nyaman didengar sesuai [writing_standards.md](reference
 2. **Tabel Storyboard per Beat** (`~2–2,5 kata/detik` untuk voiceover):
    `| Beat | Waktu | Visual & Animasi di Layar | Narasi (Voiceover) | Teks Layar / Subtitle |`
 3. **Daftar Kebutuhan Aset Visual:** Petakan ikon/grafik/ilustrasi per beat mengikuti routing aset (ECharts vs `school-illustration-2d` / `image-generator`) di [writing_standards.md](references/writing_standards.md).
-4. **Referensi:** Daftar `[Judul Sumber](URL)` dari `unit.source_citations`.
+4. **Referensi:** Daftar `[Judul Sumber](URL)` dari `unit.source_citations` (wajib full URL halaman, bukan domain saja).
 
-### Langkah 4: Tandai Selesai (atau Render MP4 Jika Diminta)
+### Langkah 4: Tandai Selesai & Catat Provenance (atau Render MP4 Jika Diminta)
 ```bash
-python3 <SKILL_DIR>/scripts/unit_helper.py mark --course-dir "<course_dir>" --unit-id "<unit_id>" --status done
+python3 <SKILL_DIR>/scripts/unit_helper.py mark --course-dir "<course_dir>" --unit-id "<unit_id>" --status done --local-pct 50 --web-pct 30 --ai-pct 20
 ```
 *(Jika user meminta render MP4 secara eksplisit, teruskan storyboard ini ke skill `school-video-illustrator`.)*

@@ -7,6 +7,10 @@
     "course_title": { "type": "string", "minLength": 1 },
     "topic": { "type": "string", "minLength": 1 },
     "target_level": { "type": "string", "minLength": 1 },
+    "grade_profile": {
+      "type": "string",
+      "enum": ["SD", "SMP", "SMA", "UMUM"]
+    },
     "course_summary": { "type": "string" },
     "cover_source_url": { "type": "string" },
     "scope_boundaries": {
@@ -80,6 +84,15 @@
           "suggested_skill": { "type": "string" },
           "questions_dir": { "type": "string" },
           "output_path": { "type": "string", "minLength": 1 },
+          "provenance": {
+            "type": "object",
+            "required": ["local_pct", "web_ref_pct", "ai_pct"],
+            "properties": {
+              "local_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+              "web_ref_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+              "ai_pct": { "type": "number", "minimum": 0, "maximum": 100 }
+            }
+          },
           "status": {
             "type": "string",
             "enum": ["planned", "in_progress", "done", "skipped"]

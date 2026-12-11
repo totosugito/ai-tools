@@ -4,6 +4,17 @@ import json
 import os
 import re
 import sys
+from urllib.parse import urlparse
+
+
+def is_full_page_url(url: str) -> bool:
+    """Return True iff url is an http(s) URL pointing to a specific page/resource (not domain-only)."""
+    if not url or not isinstance(url, str):
+        return False
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    return bool(parsed.path.strip("/")) or bool(parsed.query.strip())
 
 
 def load_json(path: str) -> dict:
@@ -12,7 +23,19 @@ def load_json(path: str) -> dict:
 
 
 ALLOWED_DB_QUESTION_TYPES = {"multiple_choice", "multiple_select", "statement_reasoning"}
+ALLOWED_GRADE_PROFILES = {"SD", "SMP", "SMA", "UMUM"}
 LEGACY_ESSAY_TYPES = {"essay", "isian", "uraian", "uraian_singkat"}
+
+
+def _infer_grade_profile(target_level: str) -> str:
+    tl = (target_level or "").upper()
+    if re.search(r"\b(?:SMA|SMK|MA|UTBK|SNBT|KELAS\s+1[0-2])\b", tl):
+        return "SMA"
+    if re.search(r"\b(?:SMP|MTS|KELAS\s+[7-9])\b", tl):
+        return "SMP"
+    if re.search(r"\b(?:SD|MI|KELAS\s+[1-6])\b", tl):
+        return "SD"
+    return "UMUM"
 
 
 def validate_plan(
@@ -46,6 +69,11 @@ def validate_plan(
     for key in ("course_title", "topic", "target_level", "scope_boundaries", "units"):
         if not plan.get(key):
             raise ValueError(f"Missing or empty required field: {key}")
+
+    raw_profile = plan.get("grade_profile")
+    if raw_profile is not None and raw_profile not in ALLOWED_GRADE_PROFILES:
+        raise ValueError(f"Invalid grade_profile '{raw_profile}' (expected {sorted(ALLOWED_GRADE_PROFILES)})")
+    grade_profile = raw_profile or _infer_grade_profile(plan.get("target_level", ""))
 
     sb = plan["scope_boundaries"]
     if not isinstance(sb.get("included"), list) or not isinstance(sb.get("excluded"), list):
@@ -99,6 +127,8 @@ def validate_plan(
             raise ValueError(f"Unit {uid} invalid type '{utype}' (expected TIPE_*)")
         type_counts[utype] = type_counts.get(utype, 0) + 1
 
+        params = u.get("params", {})
+
         if utype == "TIPE_SOAL":
             qdir = u.get("questions_dir", "")
             if qdir:
@@ -108,7 +138,6 @@ def validate_plan(
             elif strict_db:
                 raise ValueError(f"Unit {uid} missing 'questions_dir' under --strict-db")
 
-            params = u.get("params", {})
             ex_cnt = params.get("exercise_count")
             if ex_cnt is not None and ex_cnt < 5:
                 msg = f"{uid}: exercise_count={ex_cnt} < 5 (minimal 5 soal diperlukan agar 1 sesi tampil utuh)"
@@ -126,6 +155,20 @@ def validate_plan(
                 if strict_db:
                     raise ValueError(msg)
                 warnings.append(msg)
+
+            vis_q_min = params.get("visual_question_min")
+            if grade_profile == "SD" and (ex_cnt is None or ex_cnt >= 5):
+                if vis_q_min is None or vis_q_min < 2:
+                    warnings.append(
+                        f"{uid}: grade_profile='SD' recommends params.visual_question_min >= 2 (got {vis_q_min})"
+                    )
+
+        elif utype == "TIPE_TEXT":
+            min_vis = params.get("min_visuals")
+            if grade_profile == "SD" and (min_vis is None or min_vis < 2):
+                warnings.append(
+                    f"{uid}: grade_profile='SD' recommends params.min_visuals >= 2 (got {min_vis})"
+                )
 
         if u.get("status") not in ("planned", "in_progress", "done", "skipped"):
             raise ValueError(f"Unit {uid} invalid status '{u.get('status')}'")
@@ -158,7 +201,25 @@ def validate_plan(
                 raise ValueError(f"Unapproved source used in {uid}: {sf}")
 
         citations = u.get("source_citations", [])
+        for cit in citations:
+            curl = cit.get("url", "")
+            if curl and not is_full_page_url(curl):
+                raise ValueError(
+                    f"{uid}: source_citation url must be a full page URL (not domain-only): '{curl}'"
+                )
         cit_by_path = {c.get("file_path"): c for c in citations}
+
+        prov = u.get("provenance")
+        if prov is not None:
+            if not isinstance(prov, dict):
+                raise ValueError(f"{uid}: provenance must be an object")
+            for pk in ("local_pct", "web_ref_pct", "ai_pct"):
+                val = prov.get(pk)
+                if not isinstance(val, (int, float)) or not (0 <= val <= 100):
+                    raise ValueError(f"{uid}: provenance.{pk} must be a number in [0, 100]")
+            total_pct = prov["local_pct"] + prov["web_ref_pct"] + prov["ai_pct"]
+            if abs(total_pct - 100) > 1e-6:
+                raise ValueError(f"{uid}: provenance percentages must sum to 100 (got {total_pct})")
         for sf in sfiles:
             cit = cit_by_path.get(sf)
             if not cit:

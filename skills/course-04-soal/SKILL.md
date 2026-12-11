@@ -9,7 +9,8 @@ Mengerjakan unit **`TIPE_SOAL`** dari `<course_dir>/course_plan.json` ke format 
 
 ## Prasyarat & Referensi Wajib
 1. [writing_standards.md](references/writing_standards.md) — Aturan tunggal bahasa/EYD, anti-slang, LaTeX vertikal, larangan HTML, callout BlockNote, routing visual, `theme.json`, dan caption.
-2. [db_question_spec.md](references/db_question_spec.md) — Spesifikasi format DB-ready (`multiple_choice`, `multiple_select`, `statement_reasoning`, `variableFormulas`, struktur pembahasan tanpa huruf opsi).
+2. [grade_profiles.md](references/grade_profiles.md) — Porsi visual soal (`visual_question_min`), jumlah opsi PG, dan keringkasan bahasa sesuai `grade_profile` (`SD`/`SMP`/`SMA`/`UMUM`).
+3. [db_question_spec.md](references/db_question_spec.md) — Spesifikasi format DB-ready (`multiple_choice`, `multiple_select`, `statement_reasoning`, `variableFormulas`, struktur pembahasan tanpa huruf opsi).
 
 ---
 
@@ -37,11 +38,13 @@ Perhatikan `target_level`, `scope_boundaries`, `fact_corrections`, `unit.questio
 5. *(Opsional)* Jika `params.example_count > 0`, tulis contoh pembuka di `<course_dir>/<questions_dir>/examples.md` terpisah dari `pool/`.
 
 ### Langkah 4: Kompilasi ke Modul Baca Siswa (`<unit.output_path>`)
+Secara default menghasilkan format berurutan (`### Soal 1` → `#### Kunci Jawaban` → `#### Pembahasan: ...`) agar mudah di-parse (tambahkan `--split-solutions` hanya bila membutuhkan pemisahan Bagian B/C format lama):
 ```bash
 python3 <SKILL_DIR>/scripts/compile_soal_md.py --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
 
-### Langkah 5: Tandai Selesai
+### Langkah 5: Tandai Selesai & Catat Provenance
+Sertakan komposisi sumber unit (`--local-pct`, `--web-pct`, `--ai-pct` dengan total `100`):
 ```bash
-python3 <SKILL_DIR>/scripts/unit_helper.py mark --course-dir "<course_dir>" --unit-id "<unit_id>" --status done
+python3 <SKILL_DIR>/scripts/unit_helper.py mark --course-dir "<course_dir>" --unit-id "<unit_id>" --status done --local-pct 40 --web-pct 40 --ai-pct 20
 ```

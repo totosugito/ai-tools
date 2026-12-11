@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Deterministic helper to manage <course_dir>/sources_manifest.json and sources_review.md.
 
-Supports registering local sources, generating human-readable curation tables,
-approving/rejecting source IDs, and validating manifest structure without LLM tokens.
+Supports registering local sources, heuristic grade-level fit checking, generating
+human-readable curation tables, approving/rejecting source IDs, and validating
+manifest structure (including full-URL policy) without LLM tokens.
 """
 
 import argparse
@@ -11,10 +12,127 @@ import os
 import re
 import shutil
 import sys
+from urllib.parse import urlparse
 
 VALID_TYPES = {"local", "web"}
 VALID_STATUSES = {"pending_review", "approved", "rejected"}
 VALID_SCOPE_CHECKS = {"pending", "in_scope", "partial", "out_of_scope_suspect"}
+VALID_GRADE_FITS = {"pending", "exact_match", "too_basic", "too_advanced", "mixed_general"}
+
+_BAND_RANK = {"SD": 1, "SMP": 2, "SMA": 3, "UNIV": 4}
+_LOWER_ADVANCED_TERMS = (
+    "\\int",
+    "\\lim",
+    "\\frac{d}{dx}",
+    "integral",
+    "turunan",
+    "diferensial",
+    "filogenetik molekuler",
+    "epistemologi",
+    "mekanika kuantum",
+    "matriks invers",
+    "polinomial derajat",
+    "regresi linier",
+)
+_SD_ONLY_ADVANCED_TERMS = (
+    "aljabar linear",
+    "trigonometri",
+    "logaritma",
+    "stoikiometri",
+)
+
+
+def is_full_page_url(url: str) -> bool:
+    """Return True iff url is an http(s) URL pointing to a specific page/resource (not domain-only)."""
+    if not url or not isinstance(url, str):
+        return False
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    return bool(parsed.path.strip("/")) or bool(parsed.query.strip())
+
+
+def _detect_target_band(target_level: str) -> str | None:
+    tl = (target_level or "").strip()
+    if not tl:
+        return None
+    if re.search(r"\b(?:universitas|kuliah|mahasiswa|S1|S2|S3|sarjana|pascasarjana)\b", tl, re.I):
+        return "UNIV"
+    if re.search(r"\b(?:SMA|SMK|MA|UTBK|SNBT|kelas\s+1[0-2])\b", tl, re.I):
+        return "SMA"
+    if re.search(r"\b(?:SMP|MTs|kelas\s+[7-9])\b", tl, re.I):
+        return "SMP"
+    if re.search(r"\b(?:SD|MI|kelas\s+[1-6])\b", tl, re.I):
+        return "SD"
+    return None
+
+
+def _detect_text_bands(text: str) -> set[str]:
+    bands: set[str] = set()
+    if re.search(r"\b(?:SD|MI|kelas\s+[1-6])\b", text, re.I):
+        bands.add("SD")
+    if re.search(r"\b(?:SMP|MTs|kelas\s+[7-9])\b", text, re.I):
+        bands.add("SMP")
+    if re.search(r"\b(?:SMA|SMK|MA|UTBK|SNBT|kelas\s+1[0-2])\b", text, re.I):
+        bands.add("SMA")
+    if re.search(r"\b(?:universitas|kuliah|mahasiswa|skripsi|jurnal\s+ilmiah|S1|S2|S3)\b", text, re.I):
+        bands.add("UNIV")
+    return bands
+
+
+def _avg_sentence_words(text: str) -> float:
+    cleaned = re.sub(r"```.*?```", " ", text, flags=re.S)
+    cleaned = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", cleaned)
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
+    cleaned = re.sub(r"^#{1,6}\s+.*$", " ", cleaned, flags=re.M)
+    sentences = [s.strip() for s in re.split(r"[.!?]+", cleaned) if len(s.strip().split()) >= 3]
+    if not sentences:
+        return 0.0
+    total_words = sum(len(re.findall(r"\b\w+\b", s)) for s in sentences)
+    return total_words / len(sentences)
+
+
+def analyze_grade_fit(text: str, target_level: str, url: str = "") -> tuple[str, dict]:
+    """Heuristically classify how well a source matches target_level."""
+    target_band = _detect_target_band(target_level)
+    detected = _detect_text_bands(text)
+    avg_words = round(_avg_sentence_words(text), 1)
+
+    text_lower = text.lower()
+    adv_candidates = list(_LOWER_ADVANCED_TERMS)
+    if target_band == "SD":
+        adv_candidates.extend(_SD_ONLY_ADVANCED_TERMS)
+    found_adv: list[str] = []
+    if target_band in ("SD", "SMP"):
+        for term in adv_candidates:
+            if term in text_lower:
+                found_adv.append(term)
+
+    signals = {
+        "detected_levels": sorted(detected),
+        "avg_sentence_words": avg_words,
+        "advanced_terms": sorted(found_adv),
+    }
+
+    if not target_band:
+        return "pending", signals
+
+    target_rank = _BAND_RANK[target_band]
+    is_encyclopedia = "wikipedia.org" in (url or "").lower()
+    higher_bands = [b for b in detected if _BAND_RANK[b] > target_rank]
+
+    if higher_bands or (target_band in ("SD", "SMP") and len(found_adv) >= 2):
+        if target_band in detected or is_encyclopedia:
+            return "mixed_general", signals
+        return "too_advanced", signals
+
+    if detected and all(_BAND_RANK[b] < target_rank for b in detected):
+        return "too_basic", signals
+
+    if target_band in detected:
+        return "exact_match", signals
+
+    return "mixed_general", signals
 
 
 def _manifest_path(course_dir: str) -> str:
@@ -112,6 +230,7 @@ def cmd_add_local(
             "tag": tag,
             "summary": summary,
             "scope_check": "in_scope" if status == "approved" else "pending",
+            "grade_fit": "exact_match" if status == "approved" else "pending",
             "status": status,
         }
         sources.append(entry)
@@ -123,6 +242,40 @@ def cmd_add_local(
     save_manifest(course_abs, manifest)
     print(f"Done. Added {added} local source(s) to {_manifest_path(course_abs)}")
     return 0
+
+
+def cmd_check_grade(course_dir: str, target_level: str | None = None) -> int:
+    course_abs = os.path.abspath(course_dir)
+    if not os.path.exists(_manifest_path(course_abs)):
+        raise FileNotFoundError(f"sources_manifest.json not found in {course_abs}")
+
+    manifest = load_manifest(course_abs)
+    if target_level:
+        manifest["target_level"] = target_level
+    effective_target = target_level or manifest.get("target_level", "")
+    if not effective_target:
+        raise ValueError("Provide --target-level or set 'target_level' in sources_manifest.json")
+
+    checked = 0
+    for src in manifest.get("sources", []):
+        if src.get("status") == "rejected":
+            continue
+        fpath = src.get("file_path", "")
+        full_path = os.path.join(course_abs, fpath)
+        if not fpath or not os.path.isfile(full_path):
+            continue
+        with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+            txt = f.read()
+        fit, signals = analyze_grade_fit(txt, effective_target, url=src.get("url", ""))
+        src["grade_fit"] = fit
+        src["grade_signals"] = signals
+        checked += 1
+        note = " (set allowed_depth!)" if fit in ("mixed_general", "too_advanced") and not src.get("allowed_depth") else ""
+        print(f"{src.get('id')}: grade_fit={fit} signals={signals}{note}")
+
+    save_manifest(course_abs, manifest)
+    print(f"Checked grade fit for {checked} source(s) against '{effective_target}'.")
+    return cmd_review(course_abs)
 
 
 def cmd_review(course_dir: str) -> int:
@@ -166,8 +319,8 @@ def cmd_review(course_dir: str) -> int:
 
     if sources:
         lines.extend([
-            "| ID | Tipe | Judul | Tag | Scope Check | Status | File / URL |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            "| ID | Tipe | Judul | Tag | Scope Check | Grade Fit | Status | File / URL |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ])
         for s in sources:
             sid = s.get("id", "-")
@@ -177,11 +330,14 @@ def cmd_review(course_dir: str) -> int:
             sc = s.get("scope_check") or "pending"
             if s.get("scope_note"):
                 sc = f"{sc} ({s['scope_note'].replace('|', '\\|')})"
+            gf = s.get("grade_fit") or "pending"
+            if s.get("allowed_depth"):
+                gf = f"{gf} (batas: {s['allowed_depth'].replace('|', '\\|')})"
             st = s.get("status", "-")
             fpath = s.get("file_path", "-")
             url = s.get("url", "")
             loc = f"`{fpath}`" + (f" ([link]({url}))" if url else "")
-            lines.append(f"| `{sid}` | `{stype}` | {title} | {tag} | {sc} | `{st}` | {loc} |")
+            lines.append(f"| `{sid}` | `{stype}` | {title} | {tag} | {sc} | {gf} | `{st}` | {loc} |")
     else:
         lines.append("*Belum ada sumber terdaftar di `sources_manifest.json`.*")
 
@@ -289,18 +445,36 @@ def validate_manifest(course_dir: str, schema_path: str | None = None) -> list[s
         if sc is not None and sc not in VALID_SCOPE_CHECKS:
             raise ValueError(f"{sid}: invalid scope_check '{sc}' (expected {sorted(VALID_SCOPE_CHECKS)})")
 
+        gf = src.get("grade_fit")
+        if gf is not None and gf not in VALID_GRADE_FITS:
+            raise ValueError(f"{sid}: invalid grade_fit '{gf}' (expected {sorted(VALID_GRADE_FITS)})")
+
         if not src.get("title"):
             raise ValueError(f"{sid}: missing 'title'")
         fpath = src.get("file_path", "")
         if not fpath:
             raise ValueError(f"{sid}: missing 'file_path'")
 
+        url = src.get("url", "")
+        if stype == "web" and status != "rejected":
+            if not is_full_page_url(url):
+                raise ValueError(f"{sid}: web source must have a full page URL (not domain-only): '{url}'")
+
+        for iref in src.get("images", []):
+            iurl = iref.get("source_url", "")
+            if iurl and not is_full_page_url(iurl):
+                raise ValueError(f"{sid}: image source_url must be a full page/file URL: '{iurl}'")
+
         if status != "rejected":
             full_path = os.path.join(course_abs, fpath)
             if not os.path.exists(full_path):
                 raise FileNotFoundError(f"{sid}: file_path not found on disk -> {full_path}")
+            if stype == "web" and status == "approved" and gf in ("too_advanced", "mixed_general"):
+                if not src.get("allowed_depth") and not src.get("scope_note"):
+                    warnings.append(
+                        f"{sid}: approved web source has grade_fit='{gf}' without 'allowed_depth' or 'scope_note'"
+                    )
         else:
-            url = src.get("url")
             if stype == "web" and url and url not in rejected_url_set:
                 warnings.append(f"{sid}: rejected web source URL missing from rejected_urls ({url})")
 
@@ -321,6 +495,10 @@ def main() -> int:
     p_add.add_argument("--summary", default="")
     p_add.add_argument("--status", choices=["approved", "pending_review"], default="approved")
 
+    p_grade = sub.add_parser("check-grade", help="Heuristically analyze grade-level fit for collected sources")
+    p_grade.add_argument("--course-dir", required=True)
+    p_grade.add_argument("--target-level", default=None, help="Target grade/level (e.g. 'SMP Kelas 7')")
+
     p_rev = sub.add_parser("review", help="Generate <course_dir>/sources_review.md from manifest")
     p_rev.add_argument("--course-dir", required=True)
 
@@ -337,6 +515,8 @@ def main() -> int:
     try:
         if args.cmd == "add-local":
             return cmd_add_local(args.course_dir, args.files, tag=args.tag, summary=args.summary, status=args.status)
+        if args.cmd == "check-grade":
+            return cmd_check_grade(args.course_dir, target_level=args.target_level)
         if args.cmd == "review":
             return cmd_review(args.course_dir)
         if args.cmd == "curate":

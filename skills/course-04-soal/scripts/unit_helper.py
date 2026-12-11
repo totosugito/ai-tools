@@ -66,6 +66,7 @@ def cmd_get(course_dir: str, unit_id: str) -> int:
         "course_title": plan.get("course_title"),
         "topic": plan.get("topic"),
         "target_level": plan.get("target_level"),
+        "grade_profile": plan.get("grade_profile"),
         "scope_boundaries": plan.get("scope_boundaries", {}),
         "fact_corrections": plan.get("fact_corrections", []),
         "unit": target,
@@ -74,13 +75,39 @@ def cmd_get(course_dir: str, unit_id: str) -> int:
     return 0
 
 
-def cmd_mark(course_dir: str, unit_id: str, new_status: str) -> int:
+def cmd_mark(
+    course_dir: str,
+    unit_id: str,
+    new_status: str,
+    local_pct: int | None = None,
+    web_pct: int | None = None,
+    ai_pct: int | None = None,
+) -> int:
+    provenance: dict[str, int] | None = None
+    if local_pct is not None or web_pct is not None or ai_pct is not None:
+        l_val = 0 if local_pct is None else local_pct
+        w_val = 0 if web_pct is None else web_pct
+        a_val = 0 if ai_pct is None else ai_pct
+        for name, val in (("--local-pct", l_val), ("--web-pct", w_val), ("--ai-pct", a_val)):
+            if not (0 <= val <= 100):
+                print(f"Error: {name} must be between 0 and 100 (got {val})", file=sys.stderr)
+                return 1
+        if l_val + w_val + a_val != 100:
+            print(
+                f"Error: provenance percentages must sum to 100 (got {l_val}+{w_val}+{a_val}={l_val + w_val + a_val})",
+                file=sys.stderr,
+            )
+            return 1
+        provenance = {"local_pct": l_val, "web_ref_pct": w_val, "ai_pct": a_val}
+
     plan_path = os.path.join(course_dir, "course_plan.json")
     plan = load_json(plan_path)
     found = False
     for u in plan.get("units", []):
         if u.get("unit_id") == unit_id:
             u["status"] = new_status
+            if provenance is not None:
+                u["provenance"] = provenance
             found = True
             break
     if not found:
@@ -89,7 +116,8 @@ def cmd_mark(course_dir: str, unit_id: str, new_status: str) -> int:
 
     save_json(plan_path, plan)
     sync_plan_markdown(course_dir, plan)
-    print(f"Updated {unit_id} -> status='{new_status}'")
+    prov_msg = f" provenance={provenance}" if provenance is not None else ""
+    print(f"Updated {unit_id} -> status='{new_status}'{prov_msg}")
     return 0
 
 
@@ -110,6 +138,9 @@ def main() -> int:
     p_mark.add_argument("--course-dir", required=True)
     p_mark.add_argument("--unit-id", required=True)
     p_mark.add_argument("--status", required=True, choices=["planned", "in_progress", "done", "skipped"])
+    p_mark.add_argument("--local-pct", type=int, default=None, help="Share (%) of material from local sources")
+    p_mark.add_argument("--web-pct", type=int, default=None, help="Share (%) of material from external web references")
+    p_mark.add_argument("--ai-pct", type=int, default=None, help="Share (%) of material enriched/written by AI")
 
     args = parser.parse_args()
     if args.cmd == "list":
@@ -117,7 +148,14 @@ def main() -> int:
     if args.cmd == "get":
         return cmd_get(args.course_dir, args.unit_id)
     if args.cmd == "mark":
-        return cmd_mark(args.course_dir, args.unit_id, args.status)
+        return cmd_mark(
+            args.course_dir,
+            args.unit_id,
+            args.status,
+            local_pct=args.local_pct,
+            web_pct=args.web_pct,
+            ai_pct=args.ai_pct,
+        )
     return 1
 
 

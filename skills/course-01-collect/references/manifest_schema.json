@@ -26,6 +26,19 @@
             "enum": ["pending", "in_scope", "partial", "out_of_scope_suspect"]
           },
           "scope_note": { "type": "string" },
+          "grade_fit": {
+            "type": "string",
+            "enum": ["pending", "exact_match", "too_basic", "too_advanced", "mixed_general"]
+          },
+          "grade_signals": {
+            "type": "object",
+            "properties": {
+              "detected_levels": { "type": "array", "items": { "type": "string" } },
+              "avg_sentence_words": { "type": "number" },
+              "advanced_terms": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "allowed_depth": { "type": "string" },
           "status": {
             "type": "string",
             "enum": ["pending_review", "approved", "rejected"]

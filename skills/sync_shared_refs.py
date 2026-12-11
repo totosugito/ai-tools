@@ -29,6 +29,15 @@ SYNC_GROUPS = [
             os.path.join(ROOT, "course-04-video", "scripts", "unit_helper.py"),
         ],
     ),
+    (
+        os.path.join(ROOT, "_shared", "grade_profiles.md"),
+        [
+            os.path.join(ROOT, "course-03-split", "references", "grade_profiles.md"),
+            os.path.join(ROOT, "course-04-text", "references", "grade_profiles.md"),
+            os.path.join(ROOT, "course-04-soal", "references", "grade_profiles.md"),
+            os.path.join(ROOT, "course-04-video", "references", "grade_profiles.md"),
+        ],
+    ),
 ]
 
 

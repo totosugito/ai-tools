@@ -58,4 +58,5 @@ Modul teks dapat memuat **1–3 visual bermakna** tepat di bagian yang dijelaska
      - `image-generator`: `*Gambar: <Deskripsi isi gambar>. (Ilustrasi dibuat dengan AI)*`
      - ECharts: `*Gambar: <Deskripsi grafik/sumbu/seri>.*`
      - Sumber luar: `*Gambar: <Deskripsi isi>. (Sumber: [Nama](URL))*` *(+ cantumkan di `## Referensi`)*.
+   - **Full URL Wajib:** Setiap URL referensi eksternal maupun atribusi sumber gambar `(Sumber: [Nama](URL))` **wajib berupa URL lengkap halaman/artikel/berkas spesifik** (memiliki path/slug, mis. `https://id.wikipedia.org/wiki/Klasifikasi_makhluk_hidup`), **dilarang** hanya menuliskan domain utama (`https://id.wikipedia.org/`).
    - **Khusus `TIPE_SOAL`:** gambar stimulus hanya diletakkan di `## Soal` (tidak diulang di `## Pembahasan`).

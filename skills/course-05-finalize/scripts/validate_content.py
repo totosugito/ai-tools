@@ -6,9 +6,22 @@ import os
 import re
 import struct
 import sys
+from urllib.parse import urlparse
 
 ALLOWED_DB_TYPES = {"multiple_choice", "multiple_select", "statement_reasoning"}
+ALLOWED_GRADE_PROFILES = {"SD", "SMP", "SMA", "UMUM"}
 ALLOWED_CALLOUT_PREFIXES = {"Tip", "Info", "Peringatan", "Sukses"}
+
+
+def _infer_grade_profile(target_level: str) -> str:
+    tl = (target_level or "").upper()
+    if re.search(r"\b(?:SMA|SMK|MA|UTBK|SNBT|KELAS\s+1[0-2])\b", tl):
+        return "SMA"
+    if re.search(r"\b(?:SMP|MTS|KELAS\s+[7-9])\b", tl):
+        return "SMP"
+    if re.search(r"\b(?:SD|MI|KELAS\s+[1-6])\b", tl):
+        return "SD"
+    return "UMUM"
 FORBIDDEN_SLANG_RE = re.compile(
     r"\b(?:habis\s+dicoret|dicoret|saling\s+menghilangkan|masuk\s+ke\s+(?:dalam\s+)?perut|"
     r"kurva\s+tabrakan|menembus\s+dinding|garis\s+meleset)\b",
@@ -21,6 +34,20 @@ CLICHE_GREETING_RE = re.compile(
 RAW_HTML_RE = re.compile(r"<(?:table|tr|td|th|div|span|br)\b[^>]*>", re.IGNORECASE)
 OPTION_LEAK_RE = re.compile(r"\b(?:opsi|jawaban|pilihan)\s+[A-E]\b", re.IGNORECASE)
 GFM_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*\|", re.M)
+_EXCLUDED_NEGATION_RE = re.compile(
+    r"\b(?:tidak\s+membahas|di\s+luar\s+cakupan|bukan\s+cakupan|tidak\s+termasuk|tidak\s+dipelajari)\b",
+    re.IGNORECASE,
+)
+
+
+def is_full_page_url(url: str) -> bool:
+    """Return True iff url is an http(s) URL pointing to a specific page/resource (not domain-only)."""
+    if not url or not isinstance(url, str):
+        return False
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    return bool(parsed.path.strip("/")) or bool(parsed.query.strip())
 
 
 def load_json(path: str) -> dict:
@@ -233,6 +260,96 @@ def _get_image_width(path: str) -> int | None:
     return None
 
 
+def _check_full_urls(
+    label: str,
+    txt: str,
+    errors: list[str],
+    warnings: list[str],
+    strict_db: bool,
+) -> None:
+    def _report(msg: str) -> None:
+        (errors if strict_db else warnings).append(msg)
+
+    seen_bad: set[str] = set()
+    for m in re.finditer(r"\[[^\]]*\]\((https?://[^)\s]+)\)", txt):
+        u = m.group(1).strip()
+        if not is_full_page_url(u) and u not in seen_bad:
+            seen_bad.add(u)
+            _report(f"{label}: URL '{u}' is domain-only; must be a full page/article URL")
+
+    in_ref = False
+    for line in txt.splitlines():
+        if re.match(r"^##\s+Referensi\b", line.strip()):
+            in_ref = True
+            continue
+        if in_ref and re.match(r"^##\s+", line.strip()):
+            in_ref = False
+        if in_ref or "Sumber:" in line or "Source URL:" in line:
+            for m in re.finditer(r"https?://[^\s)>*`]+", line):
+                u = m.group(0).rstrip(".,;")
+                if not is_full_page_url(u) and u not in seen_bad:
+                    seen_bad.add(u)
+                    _report(f"{label}: reference URL '{u}' is domain-only; must be a full page/article URL")
+
+
+def _check_grade_alignment(
+    label: str,
+    txt: str,
+    target_level: str,
+    excluded_terms: list[str],
+    warnings: list[str],
+    grade_profile: str = "",
+) -> None:
+    eff_profile = grade_profile or _infer_grade_profile(target_level)
+    is_sma = eff_profile == "SMA"
+    is_smp = eff_profile == "SMP"
+    is_sd = eff_profile == "SD"
+
+    body_no_ref = re.split(r"^##\s+Referensi\b", txt, maxsplit=1, flags=re.M)[0]
+
+    if is_sd or is_smp:
+        adv_hits = re.findall(
+            r"(?:\\int\b|\\lim\b|\\frac\{d\}\{dx\}|\\partial\b|matriks\s+invers|filogenetik\s+molekuler|\bdiferensial\b)",
+            body_no_ref,
+            re.IGNORECASE,
+        )
+        if adv_hits:
+            warnings.append(
+                f"{label}: detected higher-grade marker(s) {sorted(set(adv_hits))} for target_level '{target_level}'"
+            )
+
+    for term in excluded_terms:
+        clean = term.strip()
+        if len(clean) < 6:
+            continue
+        pat = re.compile(r"\b" + re.escape(clean) + r"\b", re.IGNORECASE)
+        for line in body_no_ref.splitlines():
+            if _EXCLUDED_NEGATION_RE.search(line):
+                continue
+            if pat.search(line):
+                warnings.append(
+                    f"{label}: possible scope_boundaries.excluded term '{clean}' found for target_level '{target_level}'"
+                )
+                break
+
+    if is_sd or is_smp or is_sma:
+        prose_lines = [
+            ln.strip()
+            for ln in re.sub(r"\$\$.*?\$\$", " ", body_no_ref, flags=re.S).splitlines()
+            if ln.strip()
+            and not ln.lstrip().startswith(("#", "|", "![", ">", "---", "- ", "* "))
+        ]
+        prose_txt = " ".join(prose_lines)
+        sents = [s.strip() for s in re.split(r"[.!?]+", prose_txt) if len(s.strip().split()) >= 4]
+        if len(sents) >= 3:
+            avg_w = sum(len(re.findall(r"\b\w+\b", s)) for s in sents) / len(sents)
+            limit = 24 if is_sd else (28 if is_smp else 34)
+            if avg_w > limit:
+                warnings.append(
+                    f"{label}: average sentence length {avg_w:.1f} words exceeds readability guideline ({limit}) for '{eff_profile}'"
+                )
+
+
 def _check_global_prose_rules(
     label: str,
     txt: str,
@@ -435,6 +552,7 @@ def _validate_db_pool(
     warnings: list[str],
     strict_db: bool,
     target_level: str = "",
+    grade_profile: str = "",
 ) -> None:
     def _report(msg: str) -> None:
         (errors if strict_db else warnings).append(msg)
@@ -468,6 +586,7 @@ def _validate_db_pool(
             raw = f.read()
 
         _check_global_prose_rules(qlabel, raw, errors, warnings, strict_db)
+        _check_full_urls(qlabel, raw, errors, warnings, strict_db)
         meta, body = _parse_frontmatter(raw)
         sections = _split_sections(body)
 
@@ -541,7 +660,6 @@ def _validate_db_pool(
             if not re.search(r"Jadi,[^\n]*\badalah\b", pemb, re.IGNORECASE):
                 _report(f"{qlabel}: missing DB conclusion pattern ('Jadi, ... adalah ...') in Cara Konseptual")
 
-        # Prevent repeating stimulus image from ## Soal inside ## Pembahasan
         soal_imgs = {os.path.basename(m.group(1).strip()) for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)", soal)}
         if soal_imgs:
             pemb_imgs = {
@@ -566,7 +684,6 @@ def _validate_db_pool(
                     break
             seen_stems.append((qname, toks))
 
-    # Validate examples.md if present or required
     examples_path = os.path.join(qdir_abs, "examples.md")
     want_examples = params.get("example_count", 0) or 0
     if want_examples > 0 and not os.path.exists(examples_path):
@@ -575,12 +692,16 @@ def _validate_db_pool(
         with open(examples_path, "r", encoding="utf-8") as f:
             ex_txt = f.read()
         _check_global_prose_rules(f"{uid}/examples.md", ex_txt, errors, warnings, strict_db)
+        _check_full_urls(f"{uid}/examples.md", ex_txt, errors, warnings, strict_db)
         _check_images_and_captions(f"{uid}/examples.md", ex_txt, qdir_abs, errors, warnings, strict_db)
 
-    # Soft quality checks: visual_question_min & difficulty_mix
     vis_min = params.get("visual_question_min")
-    if isinstance(vis_min, int) and visual_q_count < vis_min:
-        warnings.append(f"{uid}: pool has {visual_q_count} visual question(s), below params.visual_question_min={vis_min}")
+    eff_vis_min = vis_min if isinstance(vis_min, int) else (2 if grade_profile == "SD" and len(q_files) >= 5 else None)
+    if eff_vis_min is not None and visual_q_count < eff_vis_min:
+        warnings.append(
+            f"{uid}: pool has {visual_q_count} visual question(s), below expected minimum={eff_vis_min}"
+            + (" (grade_profile='SD')" if vis_min is None else "")
+        )
 
     want_mix = params.get("difficulty_mix")
     if isinstance(want_mix, dict):
@@ -590,13 +711,36 @@ def _validate_db_pool(
                     f"{uid}: difficulty '{dk}' count={diff_counts[dk]} differs from params.difficulty_mix={want_mix[dk]}"
                 )
 
-    # Verify compiled output Markdown matches pool size and has no leftover placeholders
-    q_cnt = len(re.findall(r"^### \d+\.", compiled_txt, re.M))
-    ans_cnt = len(re.findall(r"^### Pembahasan Soal \d+", compiled_txt, re.M))
-    if q_cnt != len(q_files):
-        errors.append(f"{uid}: compiled file has {q_cnt} exercise(s), pool has {len(q_files)} (re-run compile_soal_md.py)")
-    if params.get("include_solutions", True) and ans_cnt != len(q_files):
-        errors.append(f"{uid}: compiled file has {ans_cnt} solution block(s), expected {len(q_files)}")
+    # Verify compiled output Markdown matches pool size (sequential default or legacy split)
+    include_sol = params.get("include_solutions", True)
+    seq_matches = list(re.finditer(r"^### Soal (\d+)\b", compiled_txt, re.M))
+    if seq_matches:
+        nums = [int(m.group(1)) for m in seq_matches]
+        expected_nums = list(range(1, len(q_files) + 1))
+        if nums != expected_nums:
+            errors.append(
+                f"{uid}: compiled sequential questions numbered {nums}, expected {expected_nums} (re-run compile_soal_md.py)"
+            )
+        if include_sol:
+            ref_match = re.search(r"^## Referensi\b", compiled_txt, re.M)
+            tail_end = ref_match.start() if ref_match else len(compiled_txt)
+            for idx, m in enumerate(seq_matches):
+                block_end = seq_matches[idx + 1].start() if idx + 1 < len(seq_matches) else tail_end
+                block = compiled_txt[m.start():block_end]
+                q_num = m.group(1)
+                if "#### Kunci Jawaban" not in block:
+                    errors.append(f"{uid}: Soal {q_num} missing sequential '#### Kunci Jawaban'")
+                if "#### Pembahasan: Cara Konseptual" not in block:
+                    errors.append(f"{uid}: Soal {q_num} missing sequential '#### Pembahasan: Cara Konseptual'")
+    else:
+        q_cnt = len(re.findall(r"^### \d+\.", compiled_txt, re.M))
+        ans_cnt = len(re.findall(r"^### Pembahasan Soal \d+", compiled_txt, re.M))
+        if q_cnt != len(q_files):
+            errors.append(f"{uid}: compiled file has {q_cnt} exercise(s), pool has {len(q_files)} (re-run compile_soal_md.py)")
+        if include_sol and ans_cnt != len(q_files):
+            errors.append(f"{uid}: compiled file has {ans_cnt} solution block(s), expected {len(q_files)}")
+        if q_cnt == len(q_files):
+            warnings.append(f"{uid}: compiled output uses legacy split layout; re-run compile_soal_md.py for sequential layout")
 
     leftover = re.findall(r"\{\{[a-zA-Z0-9_]+\}\}", compiled_txt)
     if leftover:
@@ -614,6 +758,11 @@ def validate_content(
 
     plan = load_json(plan_path)
     target_level = plan.get("target_level", "")
+    raw_profile = plan.get("grade_profile")
+    if raw_profile is not None and raw_profile not in ALLOWED_GRADE_PROFILES:
+        raise ValueError(f"Invalid grade_profile '{raw_profile}' (expected {sorted(ALLOWED_GRADE_PROFILES)})")
+    grade_profile = raw_profile or _infer_grade_profile(target_level)
+    excluded_terms = plan.get("scope_boundaries", {}).get("excluded", []) or []
     errors: list[str] = []
     warnings: list[str] = []
     checked = 0
@@ -634,6 +783,27 @@ def validate_content(
         if status == "skipped":
             continue
 
+        prov = u.get("provenance")
+        if prov is not None:
+            if not isinstance(prov, dict):
+                errors.append(f"{uid}: unit provenance must be an object")
+            else:
+                valid_p = True
+                total_p = 0.0
+                for pk in ("local_pct", "web_ref_pct", "ai_pct"):
+                    pv = prov.get(pk)
+                    if not isinstance(pv, (int, float)) or not (0 <= pv <= 100):
+                        errors.append(f"{uid}: provenance.{pk} must be a number in [0, 100]")
+                        valid_p = False
+                    else:
+                        total_p += pv
+                if valid_p and abs(total_p - 100) > 1e-6:
+                    errors.append(f"{uid}: provenance percentages must sum to 100 (got {total_p})")
+        else:
+            warnings.append(
+                f"{uid}: missing 'provenance' breakdown (pass --local-pct/--web-pct/--ai-pct to unit_helper.py mark)"
+            )
+
         fpath = os.path.join(course_dir, u["output_path"])
         if not os.path.exists(fpath):
             errors.append(f"{uid}: output file missing -> {fpath}")
@@ -649,7 +819,9 @@ def validate_content(
         checked += 1
         file_dir = os.path.dirname(fpath)
         _check_global_prose_rules(uid, txt, errors, warnings, strict_db)
+        _check_full_urls(uid, txt, errors, warnings, strict_db)
         _check_images_and_captions(uid, txt, file_dir, errors, warnings, strict_db)
+        _check_grade_alignment(uid, txt, target_level, excluded_terms, warnings, grade_profile=grade_profile)
 
         if params.get("include_references", True):
             if "## Referensi" not in txt:
@@ -671,10 +843,14 @@ def validate_content(
             if params.get("include_summary") and "## Rangkuman" not in txt:
                 errors.append(f"{uid}: params.include_summary=true but missing '## Rangkuman'")
             min_vis = params.get("min_visuals")
-            if isinstance(min_vis, int):
+            eff_min_vis = min_vis if isinstance(min_vis, int) else (2 if grade_profile == "SD" else None)
+            if eff_min_vis is not None:
                 vis_cnt = len(re.findall(r"!\[[^\]]*\]\([^)]+\)", txt))
-                if vis_cnt < min_vis:
-                    warnings.append(f"{uid}: has {vis_cnt} visual(s), below params.min_visuals={min_vis}")
+                if vis_cnt < eff_min_vis:
+                    warnings.append(
+                        f"{uid}: has {vis_cnt} visual(s), below expected minimum={eff_min_vis}"
+                        + (" (grade_profile='SD')" if min_vis is None else "")
+                    )
 
         elif utype == "TIPE_SOAL":
             qdir = u.get("questions_dir")
@@ -693,6 +869,7 @@ def validate_content(
                         warnings,
                         strict_db,
                         target_level=target_level,
+                        grade_profile=grade_profile,
                     )
             else:
                 ex_cnt = len(re.findall(r"^### Contoh Soal \d+", txt, re.M))
@@ -744,7 +921,7 @@ def main() -> int:
     parser.add_argument(
         "--strict-db",
         action="store_true",
-        help="Enforce DB-ready pool/q*.md rules, anti-slang, anti-duplicate, and no option-letter leaks",
+        help="Enforce DB-ready pool/q*.md rules, anti-slang, anti-duplicate, full URLs, and sequential soal format",
     )
     args = parser.parse_args()
 
