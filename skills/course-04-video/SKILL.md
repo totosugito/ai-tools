@@ -17,6 +17,10 @@ Mengerjakan unit **`TIPE_VIDEO`** dari `<course_dir>/course_plan.json` menjadi *
 
 ### Langkah 1: Ambil Konteks Unit
 ```bash
+# Opsional: lihat daftar antrean unit TIPE_VIDEO yang masih planned
+python3 <SKILL_DIR>/scripts/unit_helper.py list --course-dir "<course_dir>" --type TIPE_VIDEO --status planned
+
+# Ambil konteks 1 unit target
 python3 <SKILL_DIR>/scripts/unit_helper.py get --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
 Perhatikan `target_level`, `scope_boundaries`, `fact_corrections`, dan `unit.params` (`target_duration_sec`, `visual_style`).

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SourcesManifest",
+  "type": "object",
+  "required": ["sources", "rejected_urls"],
+  "properties": {
+    "topic": { "type": "string" },
+    "normalized_topic": { "type": "string" },
+    "target_level": { "type": "string" },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "title", "file_path", "status"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "enum": ["local", "web"] },
+          "title": { "type": "string", "minLength": 1 },
+          "url": { "type": "string" },
+          "query": { "type": "string" },
+          "tag": { "type": "string" },
+          "file_path": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string" },
+          "scope_check": {
+            "type": "string",
+            "enum": ["pending", "in_scope", "partial", "out_of_scope_suspect"]
+          },
+          "scope_note": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["pending_review", "approved", "rejected"]
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["file", "source_url"],
+              "properties": {
+                "file": { "type": "string" },
+                "source_url": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "rejected_urls": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

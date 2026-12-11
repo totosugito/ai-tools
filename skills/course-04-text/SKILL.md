@@ -18,6 +18,10 @@ Mengerjakan unit **`TIPE_TEXT`** dari `<course_dir>/course_plan.json` secara ter
 ### Langkah 1: Ambil Konteks 1 Unit
 Jalankan helper berikut (ganti `<SKILL_DIR>` dengan path absolut folder skill ini):
 ```bash
+# Opsional: lihat daftar antrean unit TIPE_TEXT yang masih planned
+python3 <SKILL_DIR>/scripts/unit_helper.py list --course-dir "<course_dir>" --type TIPE_TEXT --status planned
+
+# Ambil konteks 1 unit target
 python3 <SKILL_DIR>/scripts/unit_helper.py get --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
 Perhatikan `target_level`, `scope_boundaries` (`included`/`excluded`), `fact_corrections`, `unit.params`, `unit.output_path`, dan `unit.source_citations`.

@@ -1,0 +1,69 @@
+# Course Generation Skills Pipeline (`skills/`)
+
+Kumpulan skill modular 5 tahap untuk menyusun materi kursus terstruktur (materi bacaan, bank soal siap-DB, storyboard video, aset visual, dan halaman indeks) dari bahan lokal dan artikel web terkurasi.
+
+---
+
+## 1. Alur Pipeline End-to-End
+
+| Tahap | Skill | Output Utama | Gate / Validator |
+| :--- | :--- | :--- | :--- |
+| **1. Collect** | [course-01-collect](course-01-collect/SKILL.md) | `sources/local/`, `sources/web/articles/`, `sources_manifest.json`, `sources_review.md` | **WAJIB berhenti** untuk kurasi user (`manage_manifest.py validate`) |
+| **2. Outline** | [course-02-outline](course-02-outline/SKILL.md) | `outline.json`, `outline.md` | `validate_outline.py` + review struktur oleh user *(loop balik ke Tahap 1 jika `needs_more_sources`)* |
+| **3. Split** | [course-03-split](course-03-split/SKILL.md) | `course_plan.json`, `course_plan.md` | `validate_plan.py --strict-db` + konfirmasi komposisi unit |
+| **4a. Text** | [course-04-text](course-04-text/SKILL.md) | `content/<bab>_<subbab>_TEXT_<slug>.md` | `unit_helper.py get/mark` + aturan [writing_standards.md](_shared/writing_standards.md) |
+| **4b. Soal** | [course-04-soal](course-04-soal/SKILL.md) | `content/soal/<bab>_<subbab>/pool/q*.md`, `examples.md`, `content/<bab>_<subbab>_SOAL_<slug>.md` | `compile_soal_md.py` + [db_question_spec.md](course-04-soal/references/db_question_spec.md) |
+| **4c. Video** | [course-04-video](course-04-video/SKILL.md) | `content/<bab>_<subbab>_VIDEO_<slug>.md` | Storyboard Markdown (`~2–2,5 kata/detik`) |
+| **5. Finalize** | [course-05-finalize](course-05-finalize/SKILL.md) | `README.md`, gambar teroptimasi di `content/images/` | `validate_content.py --strict --strict-db`, `optimize_images.py`, `build_index.py` |
+
+### Incremental Re-Collect Loop
+Jika pada tahap `course-02-outline` atau `course-03-split` ditemukan sub-bab dengan `coverage_status == "needs_more_sources"`, panggil kembali `course-01-collect` hanya untuk topik di `missing_topics` dengan `--append` dan `--manifest` (URL yang sudah diekstrak atau ditolak otomatis dilewati), kurasi sumber baru, lalu perbarui `outline.json`.
+
+---
+
+## 2. Aturan Bersama & Sinkronisasi (`_shared/`)
+
+- Sumber aturan tunggal ada di [_shared/writing_standards.md](_shared/writing_standards.md) dan helper unit ada di [_shared/unit_helper.py](_shared/unit_helper.py).
+- Setiap skill `course-04-*` menyimpan salinan lokal di `references/` dan `scripts/` agar tetap mandiri (*self-contained*) saat dipasang via Skillshare.
+- **Catatan loader skill:** Folder `_shared/` bukan skill mandiri (tidak berisi `SKILL.md`); pastikan loader/scanner skill mengabaikan direktori berawalan `_`.
+- Setelah mengubah file di `_shared/`, sinkronkan dan verifikasi drift dengan:
+  ```bash
+  python3 skills/sync_shared_refs.py
+  python3 skills/sync_shared_refs.py --check
+  ```
+
+---
+
+## 3. Dependensi Skill Eksternal & Fallback
+
+Pipeline ini merujuk beberapa skill spesialis eksternal (opsional tergantung infrastruktur agent Anda):
+
+| Skill Eksternal | Peran dalam Pipeline | Fallback Jika Tidak Terpasang |
+| :--- | :--- | :--- |
+| `exam-auto-illustrator` / `exam-chart-spec-processor` | Render grafik fungsi, kartesius, geometri 2D/3D presisi, & chart data via ECharts (`render_echarts.cjs`) | Gunakan script chart internal / Matplotlib / tabel GFM Markdown sambil menjaga skala 1:1 dan caption deskriptif |
+| `school-illustration-2d` | Diagram 2D terstruktur (`annotated-callout`, `versus-split`, `cycle`, `hierarchy-pyramid`, `winding-path`, `custom-scene`) | Gunakan ilustrasi raster via subagent `image-generator` atau tabel/list terstruktur; tetap simpan tema di `content/charts/theme.json` |
+| `school-video-illustrator` | Render storyboard `TIPE_VIDEO` menjadi berkas MP4 | Biarkan output `TIPE_VIDEO` dalam bentuk naskah & storyboard Markdown siap produksi |
+| `exam-solution-generator` | Penyelarasan gaya pembahasan *student-first* | Ikuti langsung kontrak di [db_question_spec.md](course-04-soal/references/db_question_spec.md) |
+| `exam-blocknote-converter` | Konversi `pool/q*.md` menjadi BlockNote JSON siap impor DB (`build_blocknote_json.py`, `validate_questions.py`) | Jalankan `validate_content.py --strict-db` untuk memastikan seluruh `pool/q*.md` sudah kompatibel |
+
+### Konvensi `theme.json` & `asset-bank/` 3 Lapis
+- **1 Course = 1 Tema:** Simpan konfigurasi palet/gaya visual course di `<course_dir>/content/charts/theme.json` dan pakai ulang di seluruh unit.
+- **Penyimpanan 3 Lapis:**
+  1. `<course_dir>/content/images/` — seluruh gambar final siap tampil (termasuk gambar soal berangka & chart).
+  2. `<workspace>/asset-bank/<mapel>/<kategori>/` & `asset-bank/umum/<kategori>/` — sprite mentah polos bebas-teks yang *reusable* lintas course (disertai `index.json` per mapel/`umum`).
+  3. `<course_dir>/asset-bank/` — bahan mentah khusus satu topik/course saja.
+
+---
+
+## 4. Dependensi Python, CLI, & Pengujian
+
+- Daftar paket Python untuk script di `skills/` tersedia di [requirements-skills.txt](requirements-skills.txt):
+  ```bash
+  pip install -r skills/requirements-skills.txt
+  ```
+- **Fallback stdlib:** `manage_manifest.py`, `validate_outline.py`, `validate_plan.py`, `unit_helper.py`, `compile_soal_md.py`, `validate_content.py`, `build_index.py`, dan parser HTML/JPEG/PNG/YAML bawaannya tetap berjalan menggunakan Python 3.10+ stdlib saja.
+- **CLI opsional untuk optimasi gambar:** `pngquant` (untuk kompresi PNG 8-bit di `optimize_images.py`; jika belum terpasang, otomatis fallback ke Pillow quantization).
+- **Menjalankan Automated Tests:**
+  ```bash
+  python3 -m unittest discover -s tests -v
+  ```

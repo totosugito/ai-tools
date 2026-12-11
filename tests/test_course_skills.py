@@ -1,0 +1,873 @@
+import base64
+import importlib.util
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+import zlib
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SKILLS_ROOT = os.path.join(REPO_ROOT, "skills")
+
+
+def load_module(name: str, rel_path: str):
+    abs_path = os.path.join(SKILLS_ROOT, rel_path)
+    spec = importlib.util.spec_from_file_location(name, abs_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def make_png(width: int, height: int) -> bytes:
+    """Create a minimal valid RGBA PNG with the specified dimensions using stdlib only."""
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    raw_row = b"\x00" + (b"\xff\x00\x00\xff" * width)
+    idat = zlib.compress(raw_row * height, level=1)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", idat)
+        + chunk(b"IEND", b"")
+    )
+
+
+def write_text(path: str, content: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def write_bytes(path: str, data: bytes) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def write_json(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+class CourseSkillsTestSuite(unittest.TestCase):
+    def test_01_sync_shared_refs_check(self) -> None:
+        script = os.path.join(SKILLS_ROOT, "sync_shared_refs.py")
+        res = subprocess.run([sys.executable, script, "--check"], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+        self.assertIn("Sync check OK", res.stdout)
+
+    def test_02_manage_manifest_lifecycle(self) -> None:
+        mm = load_module("manage_manifest", "course-01-collect/scripts/manage_manifest.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir = os.path.join(tmp, "course_a")
+            src_ext = os.path.join(tmp, "catatan_guru.md")
+            write_text(src_ext, "# Catatan Guru IPA\n\nRingkasan materi lokal.")
+            web_art = os.path.join(course_dir, "sources", "web", "articles", "article_01.md")
+            write_text(web_art, "# Artikel Web\n\nKonten web.")
+
+            rc = mm.cmd_add_local(course_dir, [src_ext], tag="dasar", summary="Catatan guru")
+            self.assertEqual(rc, 0)
+
+            manifest = mm.load_manifest(course_dir)
+            manifest["sources"].append(
+                {
+                    "id": "web_01",
+                    "type": "web",
+                    "title": "Artikel Web",
+                    "url": "https://example.com/ipa",
+                    "file_path": "sources/web/articles/article_01.md",
+                    "tag": "web",
+                    "summary": "Ringkasan web.",
+                    "scope_check": "pending",
+                    "status": "pending_review",
+                }
+            )
+            mm.save_manifest(course_dir, manifest)
+
+            rc = mm.cmd_curate(course_dir, approve_ids=[], reject_ids=["web_01"])
+            self.assertEqual(rc, 0)
+            updated = mm.load_manifest(course_dir)
+            self.assertIn("https://example.com/ipa", updated["rejected_urls"])
+            self.assertTrue(os.path.exists(os.path.join(course_dir, "sources_review.md")))
+
+            warnings = mm.validate_manifest(course_dir)
+            self.assertEqual(warnings, [])
+
+            # Missing local file for approved source should fail validate_manifest
+            os.remove(os.path.join(course_dir, "sources", "local", "catatan_guru.md"))
+            with self.assertRaises(FileNotFoundError):
+                mm.validate_manifest(course_dir)
+
+    def test_03_collect_helpers(self) -> None:
+        injected = []
+        for mod_name in ("requests", "bs4"):
+            if mod_name not in sys.modules:
+                stub = types.ModuleType(mod_name)
+                if mod_name == "bs4":
+                    stub.BeautifulSoup = object  # type: ignore[attr-defined]
+                if mod_name == "requests":
+                    stub.RequestException = Exception  # type: ignore[attr-defined]
+                sys.modules[mod_name] = stub
+                injected.append(mod_name)
+        try:
+            search_mod = load_module("search_mod", "course-01-collect/scripts/search.py")
+            extract_mod = load_module("extract_mod", "course-01-collect/scripts/extract.py")
+        finally:
+            for mod_name in injected:
+                sys.modules.pop(mod_name, None)
+
+        dest = "https://id.wikipedia.org/wiki/Sel"
+        b64 = base64.urlsafe_b64encode(dest.encode("utf-8")).decode("ascii").rstrip("=")
+        bing_url = f"https://www.bing.com/ck/a?!&&p=123&u=a1{b64}&ntb=1"
+        self.assertEqual(search_mod.decode_bing_url(bing_url), dest)
+
+        self.assertTrue(search_mod.is_non_text_url("https://example.com/file.pdf"))
+        self.assertTrue(search_mod.is_non_text_url("https://www.youtube.com/watch?v=123"))
+        self.assertFalse(search_mod.is_non_text_url("https://example.com/artikel-biologi"))
+
+        parser = extract_mod.SimpleHTMLToMarkdown()
+        parser.feed(
+            "<h1>Judul</h1><p>Isi <strong>penting</strong>.</p>"
+            "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>"
+        )
+        parser.close()
+        md = parser.get_markdown()
+        self.assertIn("# Judul", md)
+        self.assertIn("**penting**", md)
+        self.assertIn("| A | B |", md)
+
+        long_article = "\n".join([f"Paragraf {i}" for i in range(15)]) + "\n\n## Referensi\n\n- Sumber 1\n"
+        trimmed = extract_mod.trim_encyclopedia_footer(long_article)
+        self.assertNotIn("## Referensi", trimmed)
+
+        self.assertIsNotNone(
+            extract_mod.is_antibot_or_gate_page(
+                "https://example.com/", "Just a moment...", "Please verify you are human"
+            )
+        )
+        self.assertIsNone(
+            extract_mod.is_antibot_or_gate_page(
+                "https://example.com/robotika", "Robotika SMP", "Materi robotika dasar."
+            )
+        )
+
+    def test_04_validate_outline(self) -> None:
+        vo = load_module("validate_outline", "course-02-outline/scripts/validate_outline.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            write_text(os.path.join(tmp, "sources", "local", "s1.md"), "Sumber 1")
+            write_text(os.path.join(tmp, "sources", "web", "articles", "a1.md"), "Artikel 1")
+            write_json(
+                os.path.join(tmp, "sources_manifest.json"),
+                {
+                    "sources": [
+                        {
+                            "id": "local_01",
+                            "type": "local",
+                            "title": "Sumber 1",
+                            "file_path": "sources/local/s1.md",
+                            "status": "approved",
+                        },
+                        {
+                            "id": "web_01",
+                            "type": "web",
+                            "title": "Artikel 1",
+                            "url": "https://example.com/bad",
+                            "file_path": "sources/web/articles/a1.md",
+                            "status": "rejected",
+                        },
+                    ],
+                    "rejected_urls": ["https://example.com/bad"],
+                },
+            )
+            outline = {
+                "course_title": "Biologi Dasar",
+                "topic": "Sel",
+                "target_level": "SMP Kelas 7",
+                "scope_boundaries": {"included": ["Sel"], "excluded": ["Biokimia lanjut"]},
+                "learning_objectives": ["Memahami struktur sel"],
+                "chapters": [
+                    {
+                        "chapter_id": "ch_01",
+                        "order": 1,
+                        "title": "Pengenalan Sel",
+                        "slug": "01_pengenalan_sel",
+                        "summary": "Dasar sel",
+                        "sub_chapters": [
+                            {
+                                "sub_chapter_id": "ch_01_sub_01",
+                                "order": 1,
+                                "title": "Bagian Sel",
+                                "slug": "01_bagian_sel",
+                                "learning_objective": "Menjelaskan bagian sel",
+                                "key_points": ["Membran sel", "Inti sel"],
+                                "source_refs": ["sources/local/s1.md"],
+                                "source_citations": [
+                                    {
+                                        "id": "local_01",
+                                        "title": "Sumber 1",
+                                        "file_path": "sources/local/s1.md",
+                                    }
+                                ],
+                                "coverage_status": "sufficient",
+                            }
+                        ],
+                    }
+                ],
+            }
+            write_json(os.path.join(tmp, "outline.json"), outline)
+            self.assertEqual(vo.validate_outline(tmp), [])
+
+            # Rejected source should fail
+            outline["chapters"][0]["sub_chapters"][0]["source_refs"] = ["sources/web/articles/a1.md"]
+            write_json(os.path.join(tmp, "outline.json"), outline)
+            with self.assertRaises(ValueError):
+                vo.validate_outline(tmp)
+
+            # Empty source_refs with sufficient status should fail
+            outline["chapters"][0]["sub_chapters"][0]["source_refs"] = []
+            write_json(os.path.join(tmp, "outline.json"), outline)
+            with self.assertRaises(ValueError):
+                vo.validate_outline(tmp)
+
+    def test_05_validate_plan_strict_db(self) -> None:
+        vp = load_module("validate_plan", "course-03-split/scripts/validate_plan.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            write_text(os.path.join(tmp, "sources", "local", "s1.md"), "Sumber 1")
+            plan = {
+                "course_title": "Aljabar SMP",
+                "topic": "Aljabar",
+                "target_level": "SMP Kelas 7",
+                "scope_boundaries": {"included": ["PLSV"], "excluded": ["Kalkulus"]},
+                "units": [
+                    {
+                        "unit_id": "u_01_01_01",
+                        "scope_level": "sub_chapter",
+                        "chapter_id": "ch_01",
+                        "sub_chapter_id": "ch_01_sub_01",
+                        "order": 1,
+                        "type": "TIPE_SOAL",
+                        "title": "Latihan PLSV",
+                        "brief": "Latihan soal",
+                        "questions_dir": "content/soal/01_01",
+                        "params": {
+                            "display_count": 5,
+                            "exercise_count": 5,
+                            "question_types": ["multiple_choice", "multiple_select", "statement_reasoning"],
+                        },
+                        "source_files": ["sources/local/s1.md"],
+                        "source_citations": [
+                            {"id": "local_01", "title": "Sumber 1", "file_path": "sources/local/s1.md"}
+                        ],
+                        "output_path": "content/01_01_SOAL_plsv.md",
+                        "status": "planned",
+                    }
+                ],
+            }
+            write_json(os.path.join(tmp, "course_plan.json"), plan)
+            self.assertEqual(vp.validate_plan(tmp, strict_db=True), [])
+
+            for bad_qt in ("menjodohkan", "essay"):
+                plan["units"][0]["params"]["question_types"] = [bad_qt]
+                write_json(os.path.join(tmp, "course_plan.json"), plan)
+                with self.assertRaises(ValueError):
+                    vp.validate_plan(tmp, strict_db=True)
+
+            plan["units"][0]["params"]["question_types"] = ["multiple_choice"]
+            plan["units"][0]["params"]["exercise_count"] = 3
+            write_json(os.path.join(tmp, "course_plan.json"), plan)
+            with self.assertRaises(ValueError):
+                vp.validate_plan(tmp, strict_db=True)
+
+    def test_06_unit_helper(self) -> None:
+        uh = load_module("unit_helper", "_shared/unit_helper.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            write_json(
+                os.path.join(tmp, "course_plan.json"),
+                {
+                    "course_title": "Demo",
+                    "topic": "Demo",
+                    "target_level": "SMP",
+                    "scope_boundaries": {"included": ["A"], "excluded": ["B"]},
+                    "units": [
+                        {
+                            "unit_id": "u_01_01_01",
+                            "chapter_id": "ch_01",
+                            "sub_chapter_id": "ch_01_sub_01",
+                            "order": 1,
+                            "type": "TIPE_TEXT",
+                            "title": "Materi A",
+                            "brief": "Ringkas",
+                            "source_files": ["s1.md"],
+                            "output_path": "content/01_01_TEXT_a.md",
+                            "status": "planned",
+                        }
+                    ],
+                },
+            )
+            write_text(
+                os.path.join(tmp, "course_plan.md"),
+                "| Unit ID | Sub-Bab | Tipe | Judul | Output Path | Status |\n"
+                "| :--- | :--- | :--- | :--- | :--- | :--- |\n"
+                "| `u_01_01_01` | 1.1 | `TIPE_TEXT` | Materi A | `content/01_01_TEXT_a.md` | `planned` |\n",
+            )
+            self.assertEqual(uh.cmd_list(tmp, "TIPE_TEXT", "planned"), 0)
+            self.assertEqual(uh.cmd_get(tmp, "u_01_01_01"), 0)
+            self.assertEqual(uh.cmd_mark(tmp, "u_01_01_01", "done"), 0)
+
+            plan = uh.load_json(os.path.join(tmp, "course_plan.json"))
+            self.assertEqual(plan["units"][0]["status"], "done")
+            with open(os.path.join(tmp, "course_plan.md"), encoding="utf-8") as f:
+                md = f.read()
+            self.assertIn("| `done` |", md)
+
+    def _build_valid_mini_course(self, tmp: str) -> tuple[str, dict]:
+        write_text(os.path.join(tmp, "sources", "local", "s1.md"), "Sumber 1 materi lengkap.")
+        write_bytes(os.path.join(tmp, "content", "images", "diagram_sel.png"), make_png(480, 320))
+        write_bytes(os.path.join(tmp, "content", "images", "opsi_a.png"), make_png(420, 200))
+        write_bytes(os.path.join(tmp, "content", "images", "contoh_gb.png"), make_png(440, 240))
+        write_bytes(os.path.join(tmp, "content", "images", "cover_mini.png"), make_png(640, 360))
+        write_json(os.path.join(tmp, "content", "charts", "theme.json"), {"name": "biologi-smp"})
+
+        outline = {
+            "course_title": "Mini Course IPA",
+            "topic": "Sel dan Gerak",
+            "target_level": "SMP Kelas 7",
+            "course_summary": "Ringkasan dari outline.",
+            "scope_boundaries": {"included": ["Sel", "GLB"], "excluded": ["Biokimia"]},
+            "learning_objectives": ["Memahami bagian sel", "Menghitung kecepatan rata-rata"],
+            "chapters": [
+                {
+                    "chapter_id": "ch_01",
+                    "order": 1,
+                    "title": "Konsep Dasar",
+                    "slug": "01_konsep",
+                    "summary": "Pengantar bab 1",
+                    "sub_chapters": [
+                        {
+                            "sub_chapter_id": "ch_01_sub_01",
+                            "order": 1,
+                            "title": "Struktur Sel & Gerak",
+                            "slug": "01_sel_gerak",
+                            "learning_objective": "Mengidentifikasi organel dan gerak lurus",
+                            "key_points": ["Nukleus", "Kecepatan"],
+                            "source_refs": ["sources/local/s1.md"],
+                            "coverage_status": "sufficient",
+                        }
+                    ],
+                }
+            ],
+        }
+        write_json(os.path.join(tmp, "outline.json"), outline)
+
+        plan = {
+            "course_title": "Mini Course IPA",
+            "topic": "Sel dan Gerak",
+            "target_level": "SMP Kelas 7",
+            "scope_boundaries": {"included": ["Sel", "GLB"], "excluded": ["Biokimia"]},
+            "units": [
+                {
+                    "unit_id": "u_01_01_01",
+                    "scope_level": "sub_chapter",
+                    "chapter_id": "ch_01",
+                    "sub_chapter_id": "ch_01_sub_01",
+                    "order": 1,
+                    "type": "TIPE_TEXT",
+                    "title": "Materi Sel",
+                    "brief": "Penjelasan sel",
+                    "params": {"include_table": True, "include_summary": True, "min_visuals": 1},
+                    "source_files": ["sources/local/s1.md"],
+                    "source_citations": [
+                        {
+                            "id": "local_01",
+                            "title": "Buku IPA",
+                            "url": "https://example.org/buku-ipa",
+                            "file_path": "sources/local/s1.md",
+                        }
+                    ],
+                    "output_path": "content/01_01_TEXT_sel.md",
+                    "status": "done",
+                },
+                {
+                    "unit_id": "u_01_01_02",
+                    "scope_level": "sub_chapter",
+                    "chapter_id": "ch_01",
+                    "sub_chapter_id": "ch_01_sub_01",
+                    "order": 2,
+                    "type": "TIPE_VIDEO",
+                    "title": "Video Sel",
+                    "brief": "Storyboard sel",
+                    "params": {"target_duration_sec": 60, "visual_style": "2d-callout-tour"},
+                    "source_files": ["sources/local/s1.md"],
+                    "source_citations": [
+                        {
+                            "id": "local_01",
+                            "title": "Buku IPA",
+                            "url": "https://example.org/buku-ipa",
+                            "file_path": "sources/local/s1.md",
+                        }
+                    ],
+                    "output_path": "content/01_01_VIDEO_sel.md",
+                    "status": "done",
+                },
+                {
+                    "unit_id": "u_01_01_03",
+                    "scope_level": "sub_chapter",
+                    "chapter_id": "ch_01",
+                    "sub_chapter_id": "ch_01_sub_01",
+                    "order": 3,
+                    "type": "TIPE_SOAL",
+                    "title": "Latihan Sel & Gerak",
+                    "brief": "Bank soal DB",
+                    "questions_dir": "content/soal/01_01",
+                    "params": {
+                        "display_count": 5,
+                        "exercise_count": 5,
+                        "example_count": 1,
+                        "question_types": ["multiple_choice", "multiple_select", "statement_reasoning"],
+                        "visual_question_min": 1,
+                    },
+                    "source_files": ["sources/local/s1.md"],
+                    "source_citations": [
+                        {
+                            "id": "local_01",
+                            "title": "Buku IPA",
+                            "url": "https://example.org/buku-ipa",
+                            "file_path": "sources/local/s1.md",
+                        }
+                    ],
+                    "output_path": "content/01_01_SOAL_sel.md",
+                    "status": "done",
+                },
+                {
+                    "unit_id": "u_99_00_01",
+                    "scope_level": "course",
+                    "chapter_id": "ch_00",
+                    "sub_chapter_id": "course_eval",
+                    "order": 1,
+                    "type": "TIPE_TEXT",
+                    "title": "Ringkasan Akhir",
+                    "brief": "Penutup",
+                    "params": {"include_table": False, "include_summary": False, "include_references": False},
+                    "source_files": ["sources/local/s1.md"],
+                    "source_citations": [],
+                    "output_path": "content/99_00_TEXT_penutup.md",
+                    "status": "planned",
+                },
+            ],
+        }
+        write_json(os.path.join(tmp, "course_plan.json"), plan)
+
+        write_text(
+            os.path.join(tmp, "content", "01_01_TEXT_sel.md"),
+            "# Materi Sel\n\n"
+            "> **Info:** Sel adalah unit struktural terkecil makhluk hidup.\n\n"
+            "![Diagram struktur sel tumbuhan](images/diagram_sel.png)\n\n"
+            "*Gambar: Bagian utama sel tumbuhan meliputi dinding sel dan nukleus. (Diagram 2D internal; ilustrasi dasar dibuat dengan AI)*\n\n"
+            "| Organel | Fungsi |\n"
+            "|:---|---:|\n"
+            "| Nukleus | Mengatur aktivitas sel |\n\n"
+            "## Rangkuman\n\n"
+            "- Nukleus mengatur aktivitas genetik sel.\n\n"
+            "## Referensi\n\n"
+            "- [Buku IPA](https://example.org/buku-ipa)\n",
+        )
+
+        write_text(
+            os.path.join(tmp, "content", "01_01_VIDEO_sel.md"),
+            "# Video Sel\n\n"
+            "Status Produksi: Desain & Naskah.\n\n"
+            "| Beat | Waktu | Visual & Animasi di Layar | Narasi (Voiceover) | Teks Layar / Subtitle |\n"
+            "| :--- | :--- | :--- | :--- | :--- |\n"
+            "| 1 | 00:00-00:15 | Zoom sel | Pernah melihat sel di mikroskop? | Pengantar Sel |\n"
+            "| 2 | 00:15-00:45 | Sorot nukleus | Nukleus menjadi pusat kendali. | Inti Sel |\n\n"
+            "## Referensi\n\n"
+            "- [Buku IPA](https://example.org/buku-ipa)\n",
+        )
+
+        write_text(
+            os.path.join(tmp, "content", "soal", "01_01", "examples.md"),
+            "### Contoh Soal 1\n\n"
+            "![Ilustrasi contoh gerak](../../images/contoh_gb.png)\n\n"
+            "*Gambar: Ilustrasi lintasan gerak benda. (Sumber: [Wikimedia](https://commons.wikimedia.org/wiki/Example))*\n\n"
+            "Sebuah benda menempuh $20\\text{ m}$ dalam $4\\text{ s}$.\n\n"
+            "**Pembahasan:** Kecepatannya adalah $5\\text{ m/s}$.\n",
+        )
+
+        q1 = (
+            "---\n"
+            "type: multiple_choice\n"
+            "difficulty: easy\n"
+            "tags:\n"
+            "  - Konsep Dasar\n"
+            "  - Sel\n"
+            "maxScore: 1\n"
+            "scoringStrategy: all_or_nothing\n"
+            "requiredTier: free\n"
+            "isActive: true\n"
+            "variableFormulas: null\n"
+            "---\n\n"
+            "## Soal\n\n"
+            "![Diagram struktur sel tumbuhan](../../../images/diagram_sel.png)\n\n"
+            "*Gambar: Bagian utama sel tumbuhan untuk identifikasi organel. (Diagram 2D internal; ilustrasi dasar dibuat dengan AI)*\n\n"
+            "Organel yang berfungsi sebagai pusat pengendali seluruh aktivitas sel adalah ....\n\n"
+            "## Opsi\n\n"
+            "- [x] Nukleus\n"
+            "- [ ] Vakuola\n"
+            "- [ ] Ribosom\n"
+            "- [ ] Dinding sel\n\n"
+            "## Pembahasan: Cara Konseptual\n\n"
+            "Nukleus menyimpan materi genetik DNA sehingga menjadi pusat kendali sel.\n\n"
+            "Jadi, organel pengendali sel tersebut adalah **Nukleus**.\n"
+        )
+
+        q2 = (
+            "---\n"
+            "type: multiple_select\n"
+            "difficulty: medium\n"
+            "tags: [Konsep Dasar, Organel]\n"
+            "maxScore: 2\n"
+            "scoringStrategy: partial\n"
+            "requiredTier: free\n"
+            "isActive: true\n"
+            "variableFormulas: null\n"
+            "---\n\n"
+            "## Soal\n\n"
+            "Manakah struktur berikut yang dimiliki oleh sel tumbuhan?\n\n"
+            "## Opsi\n\n"
+            "- [x] Dinding sel\n"
+            "- [x] Kloroplas\n"
+            "- [ ] Sentriol berpasangan\n"
+            "- [ ] Flagela sperma hewan\n\n"
+            "## Pembahasan: Cara Konseptual\n\n"
+            "Sel tumbuhan memiliki dinding sel selulosa dan kloroplas untuk fotosintesis.\n\n"
+            "Jadi, struktur yang dimiliki sel tumbuhan adalah **Dinding sel dan Kloroplas**.\n"
+        )
+
+        q3 = (
+            "---\n"
+            "type: statement_reasoning\n"
+            "difficulty: medium\n"
+            "tags:\n"
+            "  - Konsep Dasar\n"
+            "maxScore: 1\n"
+            "scoringStrategy: all_or_nothing\n"
+            "requiredTier: free\n"
+            "isActive: true\n"
+            "variableFormulas: null\n"
+            "---\n\n"
+            "## Soal\n\n"
+            "Kloroplas berperan penting dalam proses pembuatan makanan pada tumbuhan hijau.\n\n"
+            "## Alasan\n\n"
+            "SEBAB kloroplas mengandung pigmen klorofil yang menyerap energi cahaya untuk fotosintesis.\n\n"
+            "## Opsi\n\n"
+            "- [x] Benar\n"
+            "- [ ] Salah\n\n"
+            "## Pembahasan: Cara Konseptual\n\n"
+            "Pernyataan dan alasan sama-sama benar serta menunjukkan hubungan sebab akibat langsung.\n\n"
+            "Jadi, hubungan pernyataan dan alasan tersebut adalah **Benar**.\n"
+        )
+
+        # Multi-line variableFormulas + triple-brace subscript + image inside option
+        q4 = (
+            "---\n"
+            "type: multiple_choice\n"
+            "difficulty: hard\n"
+            "tags:\n"
+            "  - Konsep Dasar\n"
+            "  - Gerak Lurus\n"
+            "maxScore: 1\n"
+            "scoringStrategy: all_or_nothing\n"
+            "requiredTier: free\n"
+            "isActive: true\n"
+            "variableFormulas:\n"
+            "  variables:\n"
+            "    - s: 20\n"
+            "      t: 4\n"
+            "      opt1: 4\n"
+            "      opt2: 6\n"
+            "      opt3: 8\n"
+            "    - s: 30\n"
+            "      t: 5\n"
+            "      opt1: 5\n"
+            "      opt2: 7\n"
+            "      opt3: 9\n"
+            "    - s: 40\n"
+            "      t: 8\n"
+            "      opt1: 4\n"
+            "      opt2: 6\n"
+            "      opt3: 7\n"
+            "    - s: 50\n"
+            "      t: 10\n"
+            "      opt1: 4\n"
+            "      opt2: 6\n"
+            "      opt3: 8\n"
+            "    - s: 60\n"
+            "      t: 12\n"
+            "      opt1: 4\n"
+            "      opt2: 6\n"
+            "      opt3: 7\n"
+            "  solutions:\n"
+            "    v: s / t\n"
+            "---\n\n"
+            "## Soal\n\n"
+            "Benda menempuh jarak $s_{{{t}}} = {{s}}\\text{ m}$ dalam waktu ${{t}}\\text{ s}$. Berapakah kecepatannya?\n\n"
+            "## Opsi\n\n"
+            "- [x] ${{v}}\\text{ m/s}$\n"
+            "- [ ] ${{opt1}}\\text{ m/s}$\n"
+            "- [ ] ${{opt2}}\\text{ m/s}$\n"
+            "- [ ] ${{opt3}}\\text{ m/s}$\n\n"
+            "## Pembahasan: Cara Konseptual\n\n"
+            "> **Tip:** Gunakan rumus dasar kecepatan rata-rata $v = \\frac{s}{t}$.\n\n"
+            "**Diketahui:**\n"
+            "- $s = {{s}}\\text{ m}$\n"
+            "- $t = {{t}}\\text{ s}$\n\n"
+            "**Ditanya:** $v$\n\n"
+            "**Langkah Penyelesaian:**\n"
+            "$$\n"
+            "\\begin{aligned}\n"
+            "v &= \\frac{s}{t} \\\\\n"
+            "&= \\frac{{{s}}}{{{t}}} \\\\\n"
+            "&= {{v}}\\text{ m/s}\n"
+            "\\end{aligned}\n"
+            "$$\n\n"
+            "Jadi, kecepatan benda tersebut adalah **${{v}}\\text{ m/s}$**.\n"
+        )
+
+        # Inline variableFormulas
+        q5 = (
+            "---\n"
+            "type: multiple_choice\n"
+            "difficulty: medium\n"
+            "tags:\n"
+            "  - Konsep Dasar\n"
+            "  - Energi\n"
+            "maxScore: 1\n"
+            "scoringStrategy: all_or_nothing\n"
+            "requiredTier: free\n"
+            "isActive: true\n"
+            "variableFormulas:\n"
+            "  variables:\n"
+            "    - {m: 2, a: 3, opt1: 5, opt2: 7, opt3: 8}\n"
+            "    - {m: 3, a: 4, opt1: 10, opt2: 14, opt3: 16}\n"
+            "    - {m: 4, a: 5, opt1: 18, opt2: 22, opt3: 24}\n"
+            "    - {m: 5, a: 2, opt1: 8, opt2: 12, opt3: 14}\n"
+            "    - {m: 6, a: 3, opt1: 15, opt2: 20, opt3: 21}\n"
+            "  solutions:\n"
+            "    f: m * a\n"
+            "---\n\n"
+            "## Soal\n\n"
+            "Sebuah benda bermassa ${{m}}\\text{ kg}$ mengalami percepatan ${{a}}\\text{ m/s}^2$. Tentukan besar gaya totalnya.\n\n"
+            "## Opsi\n\n"
+            "- [x] ${{f}}\\text{ N}$\n"
+            "- [ ] ${{opt1}}\\text{ N}$\n"
+            "- [ ] ${{opt2}}\\text{ N}$\n"
+            "- [ ] ${{opt3}}\\text{ N}$\n\n"
+            "## Pembahasan: Cara Konseptual\n\n"
+            "Berdasarkan Hukum II Newton, $F = m \\times a = {{m}} \\times {{a}} = {{f}}\\text{ N}$.\n\n"
+            "Jadi, besar gaya totalnya adalah **${{f}}\\text{ N}$**.\n"
+        )
+
+        pool_dir = os.path.join(tmp, "content", "soal", "01_01", "pool")
+        for idx, qtxt in enumerate((q1, q2, q3, q4, q5), 1):
+            write_text(os.path.join(pool_dir, f"q{idx:02d}.md"), qtxt)
+
+        return tmp, plan
+
+    def test_07_compile_soal_md(self) -> None:
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, _ = self._build_valid_mini_course(tmp)
+            q4_path = os.path.join(course_dir, "content", "soal", "01_01", "pool", "q04.md")
+            with open(q4_path, encoding="utf-8") as f:
+                q4_txt = f.read()
+            write_text(
+                q4_path,
+                q4_txt.replace(
+                    "- [ ] ${{opt3}}\\text{ m/s}",
+                    "- [ ] ${{opt3}}\\text{ m/s} ![Grafik opsi pilihan](../../../images/opsi_a.png)",
+                ),
+            )
+            out_abs = cs.compile_unit(course_dir, "u_01_01_03")
+            with open(out_abs, encoding="utf-8") as f:
+                compiled = f.read()
+
+            # Multi-line variableFormulas evaluated: s=20, t=4 -> v=5, s_{4}
+            self.assertIn("$s_{4} = 20\\text{ m}$", compiled)
+            self.assertIn("$5\\text{ m/s}$", compiled)
+            # Inline variableFormulas evaluated: m=2, a=3 -> f=6
+            self.assertIn("$6\\text{ N}$", compiled)
+            # Image path in Opsi rewritten from ../../../images/opsi_a.png -> images/opsi_a.png
+            self.assertIn("![Grafik opsi pilihan](images/opsi_a.png)", compiled)
+            self.assertNotIn("../../../images/opsi_a.png", compiled)
+            # External image attribution from examples.md included in ## Referensi
+            self.assertIn("[Wikimedia](https://commons.wikimedia.org/wiki/Example)", compiled)
+
+    def test_08_validate_content_positive_and_negative(self) -> None:
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+
+        # 1. Positive full mini-course check (with unit 4 temporarily done or non-strict)
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+            errors, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errors, [], msg=f"Unexpected errors: {errors}")
+
+        # 2. Negative checks
+        def run_with_mutation(mutator):
+            with tempfile.TemporaryDirectory() as tmp:
+                course_dir, plan = self._build_valid_mini_course(tmp)
+                plan["units"][3]["status"] = "skipped"
+                write_json(os.path.join(course_dir, "course_plan.json"), plan)
+                mutator(course_dir)
+                cs.compile_unit(course_dir, "u_01_01_03")
+                errs, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+                return errs
+
+        def read_txt(p: str) -> str:
+            with open(p, encoding="utf-8") as f:
+                return f.read()
+
+        # Raw HTML
+        errs = run_with_mutation(
+            lambda d: write_text(
+                os.path.join(d, "content", "01_01_TEXT_sel.md"),
+                read_txt(os.path.join(d, "content", "01_01_TEXT_sel.md")) + "\n<div>bad</div>\n",
+            )
+        )
+        self.assertTrue(any("raw HTML" in e for e in errs), errs)
+
+        # Mechanical slang
+        errs = run_with_mutation(
+            lambda d: write_text(
+                os.path.join(d, "content", "01_01_TEXT_sel.md"),
+                read_txt(os.path.join(d, "content", "01_01_TEXT_sel.md"))
+                + "\nAngka 3 dicoret langsung.\n",
+            )
+        )
+        self.assertTrue(any("slang" in e for e in errs), errs)
+
+        # Cliché greeting
+        errs = run_with_mutation(
+            lambda d: write_text(
+                os.path.join(d, "content", "01_01_TEXT_sel.md"),
+                read_txt(os.path.join(d, "content", "01_01_TEXT_sel.md"))
+                + "\nHalo adik-adik semua!\n",
+            )
+        )
+        self.assertTrue(any("greeting" in e for e in errs), errs)
+
+        # Horizontal '=' and \quad \text{...}
+        errs = run_with_mutation(
+            lambda d: write_text(
+                os.path.join(d, "content", "01_01_TEXT_sel.md"),
+                read_txt(os.path.join(d, "content", "01_01_TEXT_sel.md"))
+                + "\n$$\nx = 1 + 2 = 3 \\quad \\text{(hasil)}\n$$\n",
+            )
+        )
+        self.assertTrue(any("horizontal '='" in e for e in errs), errs)
+        self.assertTrue(any("\\quad \\text" in e for e in errs), errs)
+
+        # Image width < 400px (verified via stdlib PNG reader)
+        errs = run_with_mutation(
+            lambda d: write_bytes(os.path.join(d, "content", "images", "diagram_sel.png"), make_png(250, 200))
+        )
+        self.assertTrue(any("below 400px" in e for e in errs), errs)
+
+        # Missing blank line after image
+        errs = run_with_mutation(
+            lambda d: write_text(
+                os.path.join(d, "content", "01_01_TEXT_sel.md"),
+                read_txt(os.path.join(d, "content", "01_01_TEXT_sel.md"))
+                .replace("diagram_sel.png)\n\n*Gambar:", "diagram_sel.png)\n*Gambar:"),
+            )
+        )
+        self.assertTrue(any("missing blank line" in e for e in errs), errs)
+
+        # Stimulus image repeated in ## Pembahasan
+        errs = run_with_mutation(
+            lambda d: write_text(
+                os.path.join(d, "content", "soal", "01_01", "pool", "q01.md"),
+                read_txt(os.path.join(d, "content", "soal", "01_01", "pool", "q01.md"))
+                + "\n![Ulang](../../../images/diagram_sel.png)\n\n*Gambar: Ulang gambar stimulus di pembahasan.*\n",
+            )
+        )
+        self.assertTrue(any("repeated in Pembahasan" in e for e in errs), errs)
+
+        # variableFormulas ternary + undefined placeholder + unwrapped _{{t}} + {{s}} in > **Tip:**
+        def mutate_vf(d: str) -> None:
+            p = os.path.join(d, "content", "soal", "01_01", "pool", "q04.md")
+            txt = read_txt(p)
+            txt = txt.replace("v: s / t", "v: s > 0 ? s / t : 0")
+            txt = txt.replace("$s_{{{t}}}", "$s_{{t}} + {{missing_var}}")
+            txt = txt.replace("rumus dasar kecepatan rata-rata $v = \\frac{s}{t}$.", "rumus $v = {{s}} / {{t}}$.")
+            write_text(p, txt)
+
+        errs = run_with_mutation(mutate_vf)
+        self.assertTrue(any("ternary" in e for e in errs), errs)
+        self.assertTrue(any("missing_var" in e for e in errs), errs)
+        self.assertTrue(any("unwrapped sub/superscript" in e for e in errs), errs)
+        self.assertTrue(any("> **Tip:**" in e for e in errs), errs)
+
+        # Invalid statement_reasoning options
+        errs = run_with_mutation(
+            lambda d: write_text(
+                os.path.join(d, "content", "soal", "01_01", "pool", "q03.md"),
+                read_txt(os.path.join(d, "content", "soal", "01_01", "pool", "q03.md"))
+                .replace("- [ ] Salah", "- [ ] Keliru"),
+            )
+        )
+        self.assertTrue(any("statement_reasoning must have exactly 2 options" in e for e in errs), errs)
+
+        # Missing examples.md when example_count > 0
+        errs = run_with_mutation(
+            lambda d: os.remove(os.path.join(d, "content", "soal", "01_01", "examples.md"))
+        )
+        self.assertTrue(any("missing content/soal/01_01/examples.md" in e for e in errs), errs)
+
+    def test_09_build_index(self) -> None:
+        bi = load_module("build_index", "course-05-finalize/scripts/build_index.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, _ = self._build_valid_mini_course(tmp)
+            sum_file = os.path.join(tmp, "exec_summary.md")
+            write_text(sum_file, "Ringkasan eksekutif dari file eksternal.")
+            out_readme = bi.build_index(
+                course_dir,
+                cover_path="content/images/cover_mini.png",
+                cover_source="https://commons.wikimedia.org/wiki/CoverExample",
+                summary_file=sum_file,
+            )
+            with open(out_readme, encoding="utf-8") as f:
+                readme = f.read()
+            self.assertIn("Ringkasan eksekutif dari file eksternal.", readme)
+            self.assertIn("![Cover Mini Course IPA](content/images/cover_mini.png)", readme)
+            self.assertIn("## Referensi", readme)
+            self.assertIn("https://commons.wikimedia.org/wiki/CoverExample", readme)
+            self.assertIn("*(`planned`)*", readme)
+
+    def test_10_optimize_images_dry_run(self) -> None:
+        script = os.path.join(SKILLS_ROOT, "course-05-finalize", "scripts", "optimize_images.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            write_bytes(os.path.join(tmp, "content", "images", "sample.png"), make_png(450, 300))
+            res = subprocess.run(
+                [sys.executable, script, "--course-dir", tmp, "--dry-run"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+            self.assertIn("sample.png", res.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

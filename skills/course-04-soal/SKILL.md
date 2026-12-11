@@ -17,6 +17,10 @@ Mengerjakan unit **`TIPE_SOAL`** dari `<course_dir>/course_plan.json` ke format 
 
 ### Langkah 1: Ambil Konteks Unit
 ```bash
+# Opsional: lihat daftar antrean unit TIPE_SOAL yang masih planned
+python3 <SKILL_DIR>/scripts/unit_helper.py list --course-dir "<course_dir>" --type TIPE_SOAL --status planned
+
+# Ambil konteks 1 unit target
 python3 <SKILL_DIR>/scripts/unit_helper.py get --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
 Perhatikan `target_level`, `scope_boundaries`, `fact_corrections`, `unit.questions_dir` (default `content/soal/<bab>_<subbab>`), `unit.output_path`, dan `unit.params` (`display_count`, `exercise_count`, `example_count`, `question_types`, `difficulty_mix`, `visual_question_min`).

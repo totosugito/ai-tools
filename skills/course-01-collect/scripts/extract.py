@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import argparse
 import hashlib
 import json
@@ -182,6 +183,31 @@ def html_to_markdown(html_content: str, trim_footer: bool = True) -> str:
         parser.close()
         md = parser.get_markdown()
     return trim_encyclopedia_footer(md) if trim_footer else md
+
+
+def is_antibot_or_gate_page(url: str, title: str, body_text: str) -> str | None:
+    """Detect CAPTCHA, Cloudflare, or anti-bot gate pages so extraction stops cleanly."""
+    url_l = (url or "").lower()
+    if "/sorry/" in url_l or "challenges.cloudflare.com" in url_l:
+        return f"gate URL ({url})"
+
+    title_l = (title or "").lower()
+    for marker in ("just a moment", "attention required", "verify you are human"):
+        if marker in title_l:
+            return f"gate title '{marker}'"
+
+    body_l = (body_text or "").lower()
+    for marker in (
+        "verify you are human",
+        "checking your browser",
+        "cf-browser-verification",
+        "enable javascript and cookies to continue",
+        "unusual traffic from your computer network",
+        "our systems have detected unusual traffic",
+    ):
+        if marker in body_l:
+            return f"gate body '{marker}'"
+    return None
 
 
 def load_readability(cache_path: str | None = None) -> str:
@@ -480,6 +506,16 @@ def extract_articles(
                     continue
                 if resolved_url in already_extracted:
                     print(f"Skipping already extracted resolved URL: {resolved_url}")
+                    continue
+
+                try:
+                    page_title = page.title() or ""
+                    body_preview = page.locator("body").inner_text(timeout=2000) or ""
+                except Exception:
+                    page_title, body_preview = "", ""
+                gate_reason = is_antibot_or_gate_page(resolved_url, page_title, body_preview)
+                if gate_reason:
+                    print(f"  [!] Anti-bot/CAPTCHA gate detected on {resolved_url} ({gate_reason}); skipping.")
                     continue
 
                 article = None

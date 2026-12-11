@@ -134,6 +134,65 @@ def _parse_inline_obj(raw: str) -> dict:
     return out
 
 
+def _parse_inline_list(raw: str) -> list:
+    inner = raw.strip()[1:-1].strip()
+    if not inner:
+        return []
+    parts = re.findall(r'(?:[^,"]|"(?:\\.|[^"])*"|\'(?:\\.|[^\'])*\')+', inner)
+    return [_parse_scalar(p) for p in parts if p.strip()]
+
+
+def _parse_variable_formulas_block(block: list[str]) -> dict:
+    """Parse variableFormulas YAML block supporting both inline and multi-line dicts."""
+    vf: dict = {"variables": [], "solutions": {}}
+    section = None
+    current_var: dict | None = None
+
+    for raw_line in block:
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("variables:"):
+            section = "variables"
+            current_var = None
+            continue
+        if stripped.startswith("solutions:"):
+            if current_var is not None:
+                vf["variables"].append(current_var)
+                current_var = None
+            section = "solutions"
+            continue
+
+        if section == "variables":
+            if stripped.startswith("- {") and stripped.endswith("}"):
+                if current_var is not None:
+                    vf["variables"].append(current_var)
+                    current_var = None
+                vf["variables"].append(_parse_inline_obj(stripped[2:]))
+            elif stripped.startswith("- "):
+                if current_var is not None:
+                    vf["variables"].append(current_var)
+                current_var = {}
+                rest = stripped[2:].strip()
+                if ":" in rest:
+                    sk, sv = rest.split(":", 1)
+                    current_var[sk.strip().strip('"').strip("'")] = _parse_scalar(sv)
+            elif stripped == "-":
+                if current_var is not None:
+                    vf["variables"].append(current_var)
+                current_var = {}
+            elif ":" in stripped and current_var is not None:
+                sk, sv = stripped.split(":", 1)
+                current_var[sk.strip().strip('"').strip("'")] = _parse_scalar(sv)
+        elif section == "solutions" and ":" in stripped:
+            sk, sv = stripped.split(":", 1)
+            vf["solutions"][sk.strip().strip('"').strip("'")] = _parse_scalar(sv)
+
+    if current_var is not None:
+        vf["variables"].append(current_var)
+    return vf
+
+
 def parse_frontmatter(raw_md: str) -> tuple[dict, str]:
     """Parse YAML frontmatter + Markdown body (uses PyYAML if available, else stdlib fallback)."""
     m = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", raw_md, re.S)
@@ -164,33 +223,22 @@ def parse_frontmatter(raw_md: str) -> tuple[dict, str]:
             key = k.strip()
             val = rest.strip()
             if val:
-                meta[key] = _parse_scalar(val)
+                if val.startswith("[") and val.endswith("]"):
+                    meta[key] = _parse_inline_list(val)
+                else:
+                    meta[key] = _parse_scalar(val)
                 i += 1
             else:
-                # Look ahead for list or nested block
                 block: list[str] = []
                 i += 1
-                while i < len(lines) and (lines[i].startswith("  ") or not lines[i].strip()):
+                while i < len(lines) and (lines[i].startswith(" ") or not lines[i].strip()):
                     if lines[i].strip():
                         block.append(lines[i])
                     i += 1
                 if key == "tags":
-                    meta[key] = [b.strip()[2:].strip() for b in block if b.strip().startswith("- ")]
+                    meta[key] = [_parse_scalar(b.strip()[2:]) for b in block if b.strip().startswith("- ")]
                 elif key == "variableFormulas":
-                    vf: dict = {"variables": [], "solutions": {}}
-                    section = None
-                    for b in block:
-                        bs = b.strip()
-                        if bs.startswith("variables:"):
-                            section = "variables"
-                        elif bs.startswith("solutions:"):
-                            section = "solutions"
-                        elif section == "variables" and bs.startswith("- {") and bs.endswith("}"):
-                            vf["variables"].append(_parse_inline_obj(bs[2:]))
-                        elif section == "solutions" and ":" in bs:
-                            sk, sv = bs.split(":", 1)
-                            vf["solutions"][sk.strip()] = _parse_scalar(sv)
-                    meta[key] = vf
+                    meta[key] = _parse_variable_formulas_block(block)
                 else:
                     meta[key] = "\n".join(block)
         else:
@@ -338,6 +386,11 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
 
     solutions_block: list[str] = []
     extra_img_refs: list[str] = []
+    if examples_body:
+        for m in re.finditer(r"(?:\*Sumber gambar:\s*([^\n*]+)\*|Sumber:\s*(\[[^\]]+\]\([^)]+\)|https?://[^\s)*]+))", examples_body):
+            ref = (m.group(1) or m.group(2) or "").strip()
+            if ref and ref not in extra_img_refs:
+                extra_img_refs.append(ref)
 
     for idx, qpath in enumerate(q_files, 1):
         with open(qpath, "r", encoding="utf-8") as f:
@@ -353,7 +406,7 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
 
         soal_txt = rewrite_image_paths(render_placeholders(sections.get("Soal", ""), env), pool_dir, out_dir)
         alasan_txt = rewrite_image_paths(render_placeholders(sections.get("Alasan", ""), env), pool_dir, out_dir)
-        opsi_raw = render_placeholders(sections.get("Opsi", ""), env)
+        opsi_raw = rewrite_image_paths(render_placeholders(sections.get("Opsi", ""), env), pool_dir, out_dir)
         options = parse_options(opsi_raw)
 
         meta_note = f" *(Tingkat: {diff_lbl}" + (f", {var_count} variasi angka" if var_count else "") + ")*"
@@ -390,6 +443,20 @@ def compile_unit(course_dir: str, unit_id: str, examples_override: str | None = 
         sol_fast = rewrite_image_paths(
             render_placeholders(sections.get("Pembahasan: Trik Cepat", ""), env), pool_dir, out_dir
         )
+
+        for label_sec, txt_sec in (
+            ("Soal", soal_txt),
+            ("Alasan", alasan_txt),
+            ("Opsi", opsi_raw),
+            ("Pembahasan: Cara Konseptual", sol_conceptual),
+            ("Pembahasan: Trik Cepat", sol_fast),
+        ):
+            leftover = re.findall(r"\{\{[a-zA-Z0-9_]+\}\}", txt_sec)
+            if leftover:
+                print(
+                    f"WARNING: {os.path.basename(qpath)} [{label_sec}] has unresolved placeholder(s): {leftover}",
+                    file=sys.stderr,
+                )
 
         solutions_block.append(f"### Pembahasan Soal {idx}")
         solutions_block.append(f"- **Kunci Jawaban:** {correct_str}")

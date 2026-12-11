@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import argparse
 import base64
 import json
@@ -250,7 +251,9 @@ def is_blocked_google_page(page: Any) -> bool:
     markers = (
         "unusual traffic from your computer network",
         "our systems have detected unusual traffic",
-        "not a robot",
+        "i'm not a robot",
+        "verify you are human",
+        "recaptcha",
     )
     return any(m in body_text for m in markers)
 

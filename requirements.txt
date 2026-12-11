@@ -5,3 +5,9 @@ cloakbrowser
 fastmcp
 mcp
 markdownify
+requests
+beautifulsoup4
+playwright
+Pillow
+PyYAML
+jsonschema

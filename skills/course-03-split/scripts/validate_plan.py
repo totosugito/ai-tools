@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import argparse
 import json
 import os
@@ -116,11 +117,11 @@ def validate_plan(
                 warnings.append(msg)
 
             qtypes = params.get("question_types", [])
-            bad_types = [qt for qt in qtypes if qt in LEGACY_ESSAY_TYPES]
+            bad_types = [qt for qt in qtypes if qt not in ALLOWED_DB_QUESTION_TYPES]
             if bad_types:
                 msg = (
-                    f"{uid}: question_types {bad_types} diabaikan karena sulit auto-scoring; "
-                    f"gunakan tipe DB: {sorted(ALLOWED_DB_QUESTION_TYPES)}"
+                    f"{uid}: question_types {bad_types} tidak didukung auto-scoring DB; "
+                    f"gunakan hanya tipe DB: {sorted(ALLOWED_DB_QUESTION_TYPES)}"
                 )
                 if strict_db:
                     raise ValueError(msg)

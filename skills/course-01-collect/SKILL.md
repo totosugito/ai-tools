@@ -37,7 +37,13 @@ Skill ini menjalankan **Tahap 1** dari pipeline pembuatan course: mengumpulkan b
 ### Langkah 1: Cek & Baca Data Lokal Terlebih Dahulu
 1. Pastikan `<course_dir>/sources/local` dan `<course_dir>/sources/web` tersedia.
 2. Jika user memberikan sumber lokal (atau sudah ada file di `<course_dir>/sources/local/`):
-   - Catat/salin atau referensikan ke `sources_manifest.json` dengan `type: "local"` dan `status: "approved"` (kecuali user meminta lain).
+   - Jika sumber lokal berupa dokumen non-Markdown (mis. PDF atau DOCX), ekstrak/konversi terlebih dahulu ke teks/Markdown di `<course_dir>/sources/local/` sebelum didaftarkan.
+   - Daftarkan file lokal ke `sources_manifest.json` (status default `"approved"` kecuali user meminta lain) menggunakan helper deterministik:
+     ```bash
+     python3 <SKILL_DIR>/scripts/manage_manifest.py add-local \
+       --course-dir "<course_dir>" \
+       --files <daftar_file_lokal>
+     ```
    - **Baca isi materi lokal** untuk mengidentifikasi:
      - **Jenjang / target audiens** (SD, SMP, SMA, Mahasiswa, Umum).
      - **Batas cakupan (`scope`)**: apa yang termasuk dan apa yang di luar cakupan.
@@ -93,15 +99,20 @@ Gunakan script standalone di folder `scripts/` milik skill ini (ganti `<SKILL_DI
    ```
    - Default engine extract memakai `cloakbrowser` dan `Readability.js`.
    - Jika `markdownify` belum terpasang di Python aktif, parser Markdown bawaan (termasuk tabel) di `extract.py` akan berjalan otomatis sebagai fallback.
+   - Jika halaman web menampilkan gerbang anti-bot/CAPTCHA/Cloudflare, `extract.py` akan mendeteksi dan melewatinya secara bersih tanpa mencoba bypass.
 
 ### Langkah 4: Susun Daftar Kurasi (`sources_manifest.json` & `sources_review.md`)
 1. Baca secara ringkas setiap artikel hasil extract di `<course_dir>/sources/web/articles/`.
-2. Lengkapi setiap entri di `sources_manifest.json` dengan:
+2. Lengkapi setiap entri di `sources_manifest.json` sesuai skema [manifest_schema.json](references/manifest_schema.json):
    - `id`, `type` (`"local"` | `"web"`), `title`, `url` (jika web), `file_path` (relatif terhadap `<course_dir>`), `tag`
    - `summary`: ringkasan 2–3 kalimat isi sumber
-   - `scope_check`: `"in_scope"` | `"partial"` | `"out_of_scope_suspect"` beserta catatan singkat (mis. *"terlalu mendalam / level universitas"*)
+   - `scope_check`: `extract.py` mengisi `"pending"` secara default; perbarui setelah membaca ringkas menjadi `"in_scope"` | `"partial"` | `"out_of_scope_suspect"` beserta `scope_note` singkat (mis. *"terlalu mendalam / level universitas"*)
    - `status`: `"pending_review"` untuk sumber web baru (atau `"approved"` untuk sumber lokal yang dikonfirmasi).
-3. Tulis `<course_dir>/sources_review.md` berupa tabel/ringkasan yang mudah dibaca manusia.
+3. Bangun/perbarui `<course_dir>/sources_review.md` dan validasi manifest secara deterministik:
+   ```bash
+   python3 <SKILL_DIR>/scripts/manage_manifest.py review --course-dir "<course_dir>"
+   python3 <SKILL_DIR>/scripts/manage_manifest.py validate --course-dir "<course_dir>"
+   ```
 
 ### Langkah 5: Berhenti untuk Kurasi User
 **WAJIB berhenti di tahap ini sebelum masuk ke `course-02-outline`.**
@@ -110,6 +121,13 @@ Tampilkan ringkasan `sources_review.md` kepada user dan tanyakan:
 2. Sumber mana yang harus **dihapus/ditolak** (`rejected` — simpan URL-nya di `rejected_urls` pada `sources_manifest.json` agar tidak terunduh ulang)?
 3. Apakah perlu **search ulang / tambah query** untuk sub-topik yang masih kosong?
 
+Setelah user memutuskan, perbarui status secara deterministik:
+```bash
+python3 <SKILL_DIR>/scripts/manage_manifest.py curate \
+  --course-dir "<course_dir>" \
+  --approve <id_disetujui...> \
+  --reject <id_ditolak...>
+```
 Jika user meminta mengganti atau menambah sumber, ulangi Langkah 2–4 hanya untuk bagian yang kurang tersebut.
 
 ---

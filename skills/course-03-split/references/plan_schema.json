@@ -7,6 +7,8 @@
     "course_title": { "type": "string", "minLength": 1 },
     "topic": { "type": "string", "minLength": 1 },
     "target_level": { "type": "string", "minLength": 1 },
+    "course_summary": { "type": "string" },
+    "cover_source_url": { "type": "string" },
     "scope_boundaries": {
       "type": "object",
       "required": ["included", "excluded"],

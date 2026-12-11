@@ -24,9 +24,9 @@ python3 <SKILL_DIR>/scripts/validate_content.py --course-dir "<course_dir>" --st
 
 Validator akan memeriksa:
 - Semua unit berstatus `"done"` memiliki file output yang valid di disk.
-- Kepatuhan **standar global penulisan**: bebas tag HTML mentah (`<table>`/`<div>`), bebas slang mekanis (*"dicoret"*, *"masuk ke perut"*), dan tidak ada rantai persamaan `=` horizontal di dalam `$$...$$`.
-- Untuk `TIPE_SOAL` siap-DB (`questions_dir/pool/q*.md`): jumlah pool `>= 5` dan cocok dengan `params.exercise_count`, tipe auto-grading valid (`multiple_choice`, `multiple_select`, `statement_reasoning`, tanpa `essay`), anti-duplikat stem soal, kelengkapan `variableFormulas`, tidak bocor huruf opsi di pembahasan, serta sinkron dengan file Markdown terkompilasi.
-- Keberadaan tabel GFM/rangkuman di `TIPE_TEXT` sesuai `params`, storyboard di `TIPE_VIDEO`, serta `## Referensi` beserta URL dari `source_citations`.
+- Kepatuhan **standar global penulisan**: bebas tag HTML mentah (`<table>`/`<div>`), bebas slang mekanis (*"dicoret"*, *"masuk ke perut"*), bebas sapaan klise, serta tidak ada rantai persamaan `=` horizontal, nested `\begin{aligned}`, atau `\quad \text{...}` di dalam `$$...$$`.
+- Untuk `TIPE_SOAL` siap-DB (`questions_dir/pool/q*.md`): jumlah pool `>= 5` dan cocok dengan `params.exercise_count`, tipe auto-grading valid (`multiple_choice`, `multiple_select`, `statement_reasoning`, tanpa `essay`), jumlah opsi dan format `Benar`/`Salah` valid, anti-duplikat stem soal, validasi `variableFormulas` (tanpa ternary/`Math.`, tanpa placeholder tak terdefinisi, tanpa `_{{var}}`, tanpa `{{...}}` di `> **Tip:**`), tidak bocor huruf opsi di pembahasan, stimulus gambar tidak diulang di `## Pembahasan`, validasi `examples.md`, serta sinkron dengan file Markdown terkompilasi.
+- Keberadaan tabel GFM/rangkuman di `TIPE_TEXT` sesuai `params`, storyboard di `TIPE_VIDEO` (`>= 2` baris beat), serta `## Referensi` beserta URL dari `source_citations`.
 - Keberadaan file gambar lokal yang ditautkan (`![alt deskriptif](images/...)` maupun `../../../images/...`), lebar minimal `>= 400 px`, **baris kosong pemisah** sebelum caption (agar teks tidak muncul di kanan gambar), serta caption informatif yang menjelaskan isi gambar + asal pembuatannya (AI, ECharts, atau `[Sumber](URL)`).
 
 Jika masih ada error atau unit `"planned"`, perbaiki unit bersangkutan menggunakan `course-04-*` terlebih dahulu.
@@ -35,7 +35,7 @@ Jika masih ada error atau unit `"planned"`, perbaiki unit bersangkutan menggunak
 1. Periksa apakah sudah ada gambar cover di `<course_dir>/content/images/` (mis. `cover_<slug>.png`).
    - Jika belum ada, buat gambar cover edukatif bebas watermark (mis. via subagent `image-generator` atau skill `school-illustration-2d`, atau gunakan gambar berlisensi bebas) dan simpan ke `<course_dir>/content/images/cover_<slug>.png`.
    - **Jika cover atau gambar di modul diambil dari sumber luar**, wajib sertakan link referensinya (`--cover-source "<URL>"` atau `cover_source_url` di `course_plan.json`, serta `*Sumber gambar: ...*` + entri di `## Referensi`).
-2. Siapkan ringkasan eksekutif course (`--summary-file` atau parameter ringkasan di `outline.json`) yang menjelaskan gambaran besar isi course dalam 1–2 paragraf ramah pembaca.
+2. Siapkan ringkasan eksekutif course (`--summary`, `--summary-file`, atau `course_summary` di `course_plan.json`/`outline.json`) yang menjelaskan gambaran besar isi course dalam 1–2 paragraf ramah pembaca.
 3. **Kompresi & Optimasi Gambar untuk Web/Desktop (0 token LLM):**
    Jalankan script optimasi untuk mengompres PNG ke palette 8-bit (`pngquant`) dan mengecilkan JPEG (`<= 1280 px`, `quality=82` progressive) di `<course_dir>/content/images/`:
    ```bash
@@ -45,11 +45,21 @@ Jika masih ada error atau unit `"planned"`, perbaiki unit bersangkutan menggunak
 ### Langkah 3: Bangun Daftar Isi Utama (`<course_dir>/README.md`)
 Jalankan script pembuat indeks (0 token LLM):
 ```bash
-python3 <SKILL_DIR>/scripts/build_index.py --course-dir "<course_dir>"
+python3 <SKILL_DIR>/scripts/build_index.py --course-dir "<course_dir>" \
+  [--cover "<path_cover>"] [--cover-source "<URL_atau_kredit>"] \
+  [--summary-file "<path_ringkasan.md>"]
 ```
 Script ini akan menghasilkan `<course_dir>/README.md` yang memuat:
 1. **Judul Course & Jenjang Target**
-2. **Gambar Cover Course** (bila tersedia di `content/images/cover_*`)
+2. **Gambar Cover Course** (bila tersedia di `content/images/cover_*`, beserta sumber di `## Referensi` jika eksternal)
 3. **Ringkasan Course & Tujuan Pembelajaran**
 4. **Batas Cakupan (`scope_boundaries`)**
 5. **Daftar Isi Lengkap Berurutan** per Bab → Sub-Bab → link ke setiap file (`TEXT`, `VIDEO`, `SOAL`, serta Evaluasi Bab / Evaluasi Akhir Course).
+
+### Langkah 4 (Opsional): Export & Validasi BlockNote JSON untuk DB
+Jika skill eksternal `exam-blocknote-converter` terpasang dan soal akan langsung diimpor ke database LMS, konversi dan validasi seluruh subfolder `pool/` pada `<course_dir>/content/soal/`:
+```bash
+python3 <EXAM_BLOCKNOTE_DIR>/scripts/build_blocknote_json.py --input "<course_dir>/content/soal"
+python3 <EXAM_BLOCKNOTE_DIR>/scripts/validate_questions.py --input "<course_dir>/content/soal"
+```
+*(Jika `exam-blocknote-converter` tidak terpasang, cukup pastikan Langkah 1 `--strict-db` lolos 0 error sehingga seluruh `pool/q*.md` sudah siap dikonversi kapan saja.)*

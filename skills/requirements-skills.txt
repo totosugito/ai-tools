@@ -1,0 +1,12 @@
+# Python dependencies for skills/ scripts
+# Core web collection (course-01-collect)
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+playwright>=1.44.0
+cloakbrowser>=0.8.0        # Optional: anti-bot browser driver (can use playwright-chrome/bing/wikipedia instead)
+markdownify>=0.12.0        # Optional: stdlib SimpleHTMLToMarkdown fallback is built in
+
+# Validation, compilation & image optimization (course-02..05)
+PyYAML>=6.0                # Optional: stdlib frontmatter fallback is built in
+jsonschema>=4.21.0         # Optional: stdlib structural checks run even without jsonschema
+Pillow>=10.0.0             # Recommended: image resize/JPEG optimization & width checks (stdlib PNG/GIF/JPEG width fallback exists)

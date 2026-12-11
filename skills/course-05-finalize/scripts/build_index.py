@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import argparse
 import glob
 import json
@@ -34,11 +35,17 @@ def find_cover_image(course_dir: str, explicit_cover: str | None) -> str | None:
     return None
 
 
+def _unit_status_tag(unit: dict) -> str:
+    status = unit.get("status")
+    return "" if status == "done" else f" *(`{status}`)*"
+
+
 def build_index(
     course_dir: str,
     cover_path: str | None = None,
     cover_source: str | None = None,
     summary_text: str | None = None,
+    summary_file: str | None = None,
 ) -> str:
     outline_path = os.path.join(course_dir, "outline.json")
     plan_path = os.path.join(course_dir, "course_plan.json")
@@ -49,8 +56,15 @@ def build_index(
     plan = load_json(plan_path)
     units = plan.get("units", [])
 
+    file_summary = ""
+    if summary_file:
+        if not os.path.exists(summary_file):
+            raise FileNotFoundError(f"Summary file not found: {summary_file}")
+        with open(summary_file, "r", encoding="utf-8") as f:
+            file_summary = f.read().strip()
+
     resolved_cover = find_cover_image(course_dir, cover_path)
-    summary = summary_text or plan.get("course_summary") or outline.get("course_summary") or ""
+    summary = summary_text or file_summary or plan.get("course_summary") or outline.get("course_summary") or ""
     if not summary:
         ch_titles = ", ".join(ch["title"] for ch in outline.get("chapters", []))
         summary = (
@@ -73,12 +87,12 @@ def build_index(
         lines.append("- **Komposisi Modul:** " + ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
     lines.append("")
 
+    cov_src = cover_source or plan.get("cover_source_url")
     if resolved_cover:
         lines.extend([
             f"![Cover {plan['course_title']}]({resolved_cover})",
             "",
         ])
-        cov_src = cover_source or plan.get("cover_source_url")
         if cov_src:
             lines.append(f"*Gambar: Ilustrasi cover kursus {plan['course_title']}. (Sumber: {cov_src})*")
         else:
@@ -130,36 +144,45 @@ def build_index(
             sub_units.sort(key=lambda x: x.get("order", 0))
             for u in sub_units:
                 label = TYPE_LABELS.get(u["type"], u["type"])
-                status_tag = "" if u.get("status") == "done" else f" *(`{u.get('status')}`)*"
-                lines.append(f"- **[{label}]** [{u['title']}]({u['output_path']}){status_tag}")
+                lines.append(f"- **[{label}]** [{u['title']}]({u['output_path']}){_unit_status_tag(u)}")
             lines.append("")
 
-        # Chapter-level evaluation / units
         ch_units = [
             u for u in units
             if u.get("chapter_id") == ch_id
             and u.get("scope_level") == "chapter"
             and u.get("status") != "skipped"
         ]
+        ch_units.sort(key=lambda x: x.get("order", 0))
         if ch_units:
             lines.append(f"#### Evaluasi Bab {ch['order']}")
             for u in ch_units:
                 label = TYPE_LABELS.get(u["type"], u["type"])
-                lines.append(f"- **[{label}]** [{u['title']}]({u['output_path']})")
+                lines.append(f"- **[{label}]** [{u['title']}]({u['output_path']}){_unit_status_tag(u)}")
             lines.append("")
 
-    # Course-level units (e.g. Evaluasi Akhir Course)
     course_units = [
         u for u in units
         if u.get("scope_level") == "course" and u.get("status") != "skipped"
     ]
+    course_units.sort(key=lambda x: x.get("order", 0))
     if course_units:
         lines.append("### Evaluasi Akhir Course")
         lines.append("")
         for u in course_units:
             label = TYPE_LABELS.get(u["type"], u["type"])
-            lines.append(f"- **[{label}]** [{u['title']}]({u['output_path']})")
+            lines.append(f"- **[{label}]** [{u['title']}]({u['output_path']}){_unit_status_tag(u)}")
         lines.append("")
+
+    if cov_src:
+        lines.extend([
+            "---",
+            "",
+            "## Referensi",
+            "",
+            f"- Sumber gambar cover: {cov_src}",
+            "",
+        ])
 
     out_path = os.path.join(course_dir, "README.md")
     with open(out_path, "w", encoding="utf-8") as f:
@@ -175,9 +198,16 @@ def main() -> int:
     parser.add_argument("--cover", default=None, help="Optional path to cover image")
     parser.add_argument("--cover-source", default=None, help="Optional source URL/credit if cover is from an external source")
     parser.add_argument("--summary", default=None, help="Optional executive summary text")
+    parser.add_argument("--summary-file", default=None, help="Optional path to UTF-8 text/Markdown file with course summary")
     args = parser.parse_args()
 
-    build_index(args.course_dir, cover_path=args.cover, cover_source=args.cover_source, summary_text=args.summary)
+    build_index(
+        args.course_dir,
+        cover_path=args.cover,
+        cover_source=args.cover_source,
+        summary_text=args.summary,
+        summary_file=args.summary_file,
+    )
     return 0
 
 
