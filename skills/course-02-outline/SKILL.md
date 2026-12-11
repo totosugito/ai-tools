@@ -31,7 +31,7 @@ Skill ini menjalankan **Tahap 2** dari pipeline pembuatan course: menyusun bahan
 
 ### Langkah 2: Susun Struktur Course (`outline.json` & `outline.md`)
 1. Rancang struktur course sesuai skema di [outline_schema.json](references/outline_schema.json):
-   - Tentukan `course_title`, `topic`, `target_level`, `scope_boundaries`, dan `learning_objectives`.
+   - Tentukan `course_title`, `topic`, `target_level`, **`grade_profile`** (`"SD"` | `"SMP"` | `"SMA"` | `"UMUM"`), **`illustration_pct`** (`0–100`, salin langsung dari `sources_manifest.json` jika sudah ditetapkan pada Langkah 0 `course-01-collect`), `scope_boundaries`, dan `learning_objectives`.
    - Bagi menjadi `chapters` berurutan (`ch_01`, `ch_02`, ...) dan `sub_chapters` (`ch_01_sub_01`, ...).
    - Untuk setiap sub-bab, cantumkan:
      - `title` dan `slug` (pakai prefix angka atau slug bersih untuk konsistensi folder nanti, mis. `01_pengenalan`).
@@ -53,6 +53,6 @@ Skill ini menjalankan **Tahap 2** dari pipeline pembuatan course: menyusun bahan
 ### Langkah 3: Simpan Output & Review User
 1. Simpan `<course_dir>/outline.json`.
 2. Buat `<course_dir>/outline.md` berisi ringkasan yang mudah dibaca:
-   - Judul, jenjang, batas cakupan (`Termasuk` vs `Tidak Termasuk`).
+   - Judul, jenjang (`grade_profile` & target `illustration_pct`), batas cakupan (`Termasuk` vs `Tidak Termasuk`).
    - Daftar Bab → Sub-Bab → Poin Inti → Sumber yang dipakai.
 3. **Berhenti dan tampilkan ringkasan `outline.md`** ke user. Tanyakan apakah struktur bab/sub-bab dan cakupannya sudah pas sebelum lanjut ke tahap pemecahan tipe konten (`course-03-split`).

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import argparse
+import ast
 import glob
 import json
+import math
 import os
 import re
 import struct
@@ -447,10 +449,10 @@ def _check_images_and_captions(
                         iw = _get_image_width(img_abs)
                         if iw is None:
                             warnings.append(f"{label}: could not determine pixel width for icon '{img_ref}'")
-                        elif iw > 256:
+                        elif iw > 128:
                             warnings.append(
-                                f"{label}: icon image '{img_ref}' width={iw}px exceeds recommended 256px "
-                                "(resize to <=128px or run optimize_images.py)"
+                                f"{label}: icon image '{img_ref}' width={iw}px exceeds recommended 128px "
+                                "(resize to <=48px or run optimize_images.py)"
                             )
                     size_kb = os.path.getsize(img_abs) / 1024.0
                     if size_kb > 40:
@@ -557,6 +559,101 @@ def _count_storyboard_beats(txt: str) -> int:
     return max_rows
 
 
+_SAFE_MATH_FUNCS = {
+    "sqrt": math.sqrt,
+    "abs": abs,
+    "round": round,
+    "floor": math.floor,
+    "ceil": math.ceil,
+    "min": min,
+    "max": max,
+    "pow": pow,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "log": math.log,
+    "log10": math.log10,
+    "exp": math.exp,
+    "gcd": math.gcd,
+}
+
+_SAFE_BIN_OPS = {
+    ast.Add: lambda a, b: a + b,
+    ast.Sub: lambda a, b: a - b,
+    ast.Mult: lambda a, b: a * b,
+    ast.Div: lambda a, b: a / b,
+    ast.FloorDiv: lambda a, b: a // b,
+    ast.Mod: lambda a, b: a % b,
+    ast.Pow: lambda a, b: a**b,
+}
+
+
+def _eval_mathjs_expr(expr: str, env: dict[str, float]) -> float:
+    """Safely evaluate a pure MathJS arithmetic expression against numeric variables."""
+    py_expr = expr.strip().replace("^", "**")
+    tree = ast.parse(py_expr, mode="eval")
+
+    def _eval(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
+                raise ValueError(f"unsupported constant {node.value!r}")
+            return float(node.value)
+        if isinstance(node, ast.Name):
+            if node.id in env:
+                return float(env[node.id])
+            if node.id == "pi":
+                return math.pi
+            if node.id == "e":
+                return math.e
+            raise ValueError(f"undefined symbol '{node.id}'")
+        if isinstance(node, ast.UnaryOp):
+            operand = _eval(node.operand)
+            if isinstance(node.op, ast.UAdd):
+                return +operand
+            if isinstance(node.op, ast.USub):
+                return -operand
+            raise ValueError(f"unsupported unary operator {type(node.op).__name__}")
+        if isinstance(node, ast.BinOp):
+            fn = _SAFE_BIN_OPS.get(type(node.op))
+            if fn is None:
+                raise ValueError(f"unsupported binary operator {type(node.op).__name__}")
+            left = _eval(node.left)
+            right = _eval(node.right)
+            if isinstance(node.op, ast.Pow) and abs(right) > 1000:
+                raise ValueError("exponent too large")
+            return float(fn(left, right))
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name) or node.keywords:
+                raise ValueError("unsupported function call")
+            func = _SAFE_MATH_FUNCS.get(node.func.id)
+            if func is None:
+                raise ValueError(f"unsupported function '{node.func.id}'")
+            args = [_eval(a) for a in node.args]
+            if node.func.id == "gcd":
+                int_args: list[int] = []
+                for a in args:
+                    if abs(a - round(a)) > 1e-9:
+                        raise ValueError("gcd requires integer arguments")
+                    int_args.append(int(round(a)))
+                return float(func(*int_args))
+            return float(func(*args))
+        raise ValueError(f"unsupported expression syntax {type(node).__name__}")
+
+    result = _eval(tree)
+    if not math.isfinite(result):
+        raise ValueError("non-finite result")
+    return result
+
+
+def _format_eval_num(val: float) -> str:
+    """Format evaluated numeric solution cleanly for duplicate-option comparison."""
+    if abs(val - round(val)) < 1e-9:
+        return str(int(round(val)))
+    return f"{val:.6g}"
+
+
 def _validate_variable_formulas(
     qlabel: str,
     vf: dict,
@@ -573,18 +670,26 @@ def _validate_variable_formulas(
         errors.append(f"{qlabel}: variableFormulas.variables has {len(var_sets)} set(s), minimum is 5")
 
     sols = vf.get("solutions") or {}
+    syntax_bad_keys: set[str] = set()
     if isinstance(sols, dict):
         for sk, expr in sols.items():
             if not isinstance(expr, str):
                 continue
+            bad_expr = False
             if re.search(r"\?[^:\n]+:", expr):
                 _report(f"{qlabel}: variableFormulas.solutions.{sk} contains forbidden ternary '? :'")
+                bad_expr = True
             if "===" in expr or "!==" in expr:
                 _report(f"{qlabel}: variableFormulas.solutions.{sk} contains forbidden comparison '==='/'!=='")
+                bad_expr = True
             if "Math." in expr:
                 _report(f"{qlabel}: variableFormulas.solutions.{sk} contains forbidden 'Math.' prefix")
+                bad_expr = True
             if re.search(r"(?:\+\s*['\"]|['\"]\s*\+)", expr):
                 _report(f"{qlabel}: variableFormulas.solutions.{sk} contains forbidden string concatenation")
+                bad_expr = True
+            if bad_expr:
+                syntax_bad_keys.add(sk)
 
     sol_keys = set(sols.keys()) if isinstance(sols, dict) else set()
     dict_sets = [vs for vs in var_sets if isinstance(vs, dict)]
@@ -614,6 +719,51 @@ def _validate_variable_formulas(
             if "{{" in tip_line:
                 _report(f"{qlabel}: '> **Tip:**' must use general formula without '{{{{...}}}}' placeholders")
                 break
+
+    raw_options = re.findall(r"^\s*-\s*\[[ xX]\]\s*(.+)$", sections.get("Opsi", ""), re.M)
+    for set_idx, vs in enumerate(dict_sets, 1):
+        env: dict[str, float] = {}
+        val_map: dict[str, str] = {}
+        for vk, vv in vs.items():
+            val_map[str(vk)] = str(vv)
+            if isinstance(vv, bool):
+                continue
+            if isinstance(vv, (int, float)):
+                env[str(vk)] = float(vv)
+            elif isinstance(vv, str):
+                try:
+                    env[str(vk)] = float(vv.strip())
+                except ValueError:
+                    pass
+
+        set_failed = False
+        if isinstance(sols, dict):
+            for sk, expr in sols.items():
+                if not isinstance(expr, str) or sk in syntax_bad_keys:
+                    if sk in syntax_bad_keys:
+                        set_failed = True
+                    continue
+                try:
+                    val = _eval_mathjs_expr(expr, env)
+                    env[str(sk)] = val
+                    val_map[str(sk)] = _format_eval_num(val)
+                except (SyntaxError, ValueError, ZeroDivisionError, KeyError, TypeError, OverflowError) as e:
+                    _report(f"{qlabel}: variableFormulas.solutions.{sk} failed on variables[{set_idx}] ({e})")
+                    set_failed = True
+
+        if not set_failed and len(raw_options) >= 2:
+            seen_opts: set[str] = set()
+            for opt in raw_options:
+                rendered = re.sub(
+                    r"\{\{\{?([a-zA-Z0-9_]+)\}?\}\}",
+                    lambda m: val_map.get(m.group(1), m.group(0)),
+                    opt,
+                )
+                norm = " ".join(rendered.split()).lower()
+                if norm in seen_opts:
+                    _report(f"{qlabel}: duplicate rendered option '{rendered.strip()}' on variableFormulas.variables[{set_idx}]")
+                    break
+                seen_opts.add(norm)
 
 
 def _validate_db_pool(

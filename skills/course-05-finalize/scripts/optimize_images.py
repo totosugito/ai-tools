@@ -15,7 +15,7 @@ import subprocess
 
 
 DEFAULT_TIER_WIDTHS = {
-    "icon": 128,
+    "icon": 48,
     "compact": 640,
     "medium": 840,
     "wide": 1120,
@@ -280,7 +280,7 @@ def main() -> int:
     parser.add_argument("--course-dir", required=True, help="Course directory containing content/images/")
     parser.add_argument("--png-colors", type=int, default=256, help="Max palette colors for PNG (default 256)")
     parser.add_argument("--chart-colors", type=int, default=32, help="Max palette colors for *_chart_*.png (default 32)")
-    parser.add_argument("--icon-width", type=int, default=DEFAULT_TIER_WIDTHS["icon"], help="Max width for per-item table icons (default 128)")
+    parser.add_argument("--icon-width", type=int, default=DEFAULT_TIER_WIDTHS["icon"], help="Max width for per-item table icons (default 48, max 128)")
     parser.add_argument("--compact-width", type=int, default=DEFAULT_TIER_WIDTHS["compact"], help="Max width for compact/simple visuals (default 640)")
     parser.add_argument("--medium-width", type=int, default=DEFAULT_TIER_WIDTHS["medium"], help="Max width for standard content diagrams (default 840)")
     parser.add_argument("--wide-width", type=int, default=DEFAULT_TIER_WIDTHS["wide"], help="Max width for cover/roadmap wide visuals (default 1120)")

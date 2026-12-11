@@ -1280,7 +1280,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
 
         overrides = {"custom_icon.png": "icon"}
         for fname in ("icon_pecahan.png", "ikon_timbangan.png", "subbab_icon_a.png", "custom_icon.png"):
-            self.assertEqual(opt.resolve_image_tier(fname, overrides), ("icon", 128), msg=fname)
+            self.assertEqual(opt.resolve_image_tier(fname, overrides), ("icon", 48), msg=fname)
 
         with tempfile.TemporaryDirectory() as tmp:
             course_dir, plan = self._build_valid_mini_course(tmp)
@@ -1296,7 +1296,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-            self.assertLessEqual(opt._get_image_width(icon_resize), 128)
+            self.assertLessEqual(opt._get_image_width(icon_resize), 48)
 
             # Inline 96x96 icon attached to Subbab label inside Markdown table -> 0 errors, 0 warnings
             icon_small = os.path.join(course_dir, "content", "images", "icon_tabel.png")
@@ -1333,9 +1333,9 @@ class CourseSkillsTestSuite(unittest.TestCase):
                 warns_col,
             )
 
-            # Oversized icon (>256px) should emit an icon width warning
+            # Oversized icon (>128px) should emit an icon width warning
             icon_big = os.path.join(course_dir, "content", "images", "icon_besar.png")
-            write_bytes(icon_big, make_png(320, 320))
+            write_bytes(icon_big, make_png(180, 180))
             write_text(
                 t_path,
                 t_txt.replace(
@@ -1347,7 +1347,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
             )
             errs_big, warns_big = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
             self.assertEqual(errs_big, [])
-            self.assertTrue(any("exceeds recommended 256px" in w for w in warns_big), warns_big)
+            self.assertTrue(any("exceeds recommended 128px" in w for w in warns_big), warns_big)
 
             # manage_manifest.py init auto-default & explicit 0 override & invalid rejection
             m_dir = os.path.join(tmp, "manifest_init_test")
@@ -1366,6 +1366,134 @@ class CourseSkillsTestSuite(unittest.TestCase):
                 mm.save_manifest(m_dir, m2)
                 with self.assertRaises(ValueError, msg=f"bad_val={bad_val!r}"):
                     mm.validate_manifest(m_dir)
+
+    def test_18_outline_relay_and_variable_formulas_eval(self) -> None:
+        vo = load_module("validate_outline", "course-02-outline/scripts/validate_outline.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+
+        # 1. Starter asset-bank/umum/icons catalog exists with valid SVG files
+        icons_dir = os.path.join(REPO_ROOT, "asset-bank", "umum", "icons")
+        index_path = os.path.join(icons_dir, "index.json")
+        self.assertTrue(os.path.exists(index_path))
+        with open(index_path, encoding="utf-8") as f:
+            catalog = json.load(f)
+        self.assertGreaterEqual(len(catalog.get("icons", [])), 6)
+        for item in catalog["icons"]:
+            self.assertTrue(os.path.exists(os.path.join(icons_dir, item["file"])), item["file"])
+
+        # 2. validate_outline relay & validation of grade_profile + illustration_pct
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+
+            outline_path = os.path.join(course_dir, "outline.json")
+            with open(outline_path, encoding="utf-8") as f:
+                outline = json.load(f)
+
+            write_json(
+                os.path.join(course_dir, "sources_manifest.json"),
+                {
+                    "topic": "Sel dan Gerak",
+                    "target_level": "SMP Kelas 7",
+                    "illustration_pct": 75,
+                    "sources": [
+                        {
+                            "id": "local_01",
+                            "type": "local",
+                            "title": "Sumber 1",
+                            "file_path": "sources/local/s1.md",
+                            "status": "approved",
+                        }
+                    ],
+                    "rejected_urls": [],
+                },
+            )
+            # Omitting illustration_pct on outline warns to relay from manifest
+            warns_omit = vo.validate_outline(course_dir)
+            self.assertTrue(any("omits 'illustration_pct'" in w for w in warns_omit), warns_omit)
+
+            # Matching grade_profile + illustration_pct produces 0 relay warnings
+            outline["grade_profile"] = "SMP"
+            outline["illustration_pct"] = 75
+            write_json(outline_path, outline)
+            warns_ok = vo.validate_outline(course_dir)
+            self.assertFalse(any("illustration_pct" in w for w in warns_ok), warns_ok)
+
+            # Mismatch warns
+            outline["illustration_pct"] = 35
+            write_json(outline_path, outline)
+            warns_diff = vo.validate_outline(course_dir)
+            self.assertTrue(any("differs from sources_manifest.json" in w for w in warns_diff), warns_diff)
+
+            # Invalid illustration_pct or grade_profile raises ValueError
+            for bad in (120, -1, True):
+                outline["illustration_pct"] = bad
+                write_json(outline_path, outline)
+                with self.assertRaises(ValueError):
+                    vo.validate_outline(course_dir)
+            outline["illustration_pct"] = 75
+            outline["grade_profile"] = "TK"
+            write_json(outline_path, outline)
+            with self.assertRaises(ValueError):
+                vo.validate_outline(course_dir)
+
+            # 3. Safe AST evaluator for variableFormulas
+            self.assertEqual(vc._eval_mathjs_expr("sqrt(a^2 + b^2)", {"a": 3, "b": 4}), 5.0)
+            q4_path = os.path.join(course_dir, "content", "soal", "01_01", "pool", "q04.md")
+            with open(q4_path, encoding="utf-8") as f:
+                q4_orig = f.read()
+
+            # Division by zero in variables[2]
+            write_text(q4_path, q4_orig.replace("      t: 5\n", "      t: 0\n", 1))
+            cs.compile_unit(course_dir, "u_01_01_03")
+            errs_div, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertTrue(any("failed on variables[2]" in e for e in errs_div), errs_div)
+
+            # Duplicate rendered option (opt1 == v == 5 on variables[1])
+            write_text(q4_path, q4_orig.replace("      opt1: 4\n", "      opt1: 5\n", 1))
+            cs.compile_unit(course_dir, "u_01_01_03")
+            errs_dup, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertTrue(any("duplicate rendered option" in e for e in errs_dup), errs_dup)
+
+            # Valid math function sqrt(a^2 + b^2) passes cleanly
+            q4_sqrt = (
+                "---\n"
+                "type: multiple_choice\n"
+                "difficulty: medium\n"
+                "tags:\n"
+                "  - Konsep Dasar\n"
+                "  - Vektor\n"
+                "maxScore: 1\n"
+                "scoringStrategy: all_or_nothing\n"
+                "requiredTier: free\n"
+                "isActive: true\n"
+                "variableFormulas:\n"
+                "  variables:\n"
+                "    - { a: 3, b: 4, opt1: 6, opt2: 7, opt3: 8 }\n"
+                "    - { a: 5, b: 12, opt1: 11, opt2: 14, opt3: 17 }\n"
+                "    - { a: 6, b: 8, opt1: 9, opt2: 12, opt3: 14 }\n"
+                "    - { a: 8, b: 15, opt1: 16, opt2: 19, opt3: 23 }\n"
+                "    - { a: 9, b: 12, opt1: 13, opt2: 18, opt3: 21 }\n"
+                "  solutions:\n"
+                "    c: sqrt(a^2 + b^2)\n"
+                "---\n\n"
+                "## Soal\n\n"
+                "Hitung panjang sisi miring segitiga siku-siku dengan alas ${{a}}\\text{ cm}$ dan tinggi ${{b}}\\text{ cm}$.\n\n"
+                "## Opsi\n\n"
+                "- [x] ${{c}}\\text{ cm}$\n"
+                "- [ ] ${{opt1}}\\text{ cm}$\n"
+                "- [ ] ${{opt2}}\\text{ cm}$\n"
+                "- [ ] ${{opt3}}\\text{ cm}$\n\n"
+                "## Pembahasan: Cara Konseptual\n\n"
+                "Panjang sisi miring dihitung dengan teorema Pythagoras $c = \\sqrt{{{a}}^2 + {{b}}^2} = {{c}}\\text{ cm}$.\n\n"
+                "Jadi, panjang sisi miringnya adalah **${{c}}\\text{ cm}$**.\n"
+            )
+            write_text(q4_path, q4_sqrt)
+            cs.compile_unit(course_dir, "u_01_01_03")
+            errs_sqrt, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs_sqrt, [])
 
 
 if __name__ == "__main__":

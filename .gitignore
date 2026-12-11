@@ -1,5 +1,8 @@
 data
-asset-bank
+asset-bank/*
+!asset-bank/umum/
+asset-bank/umum/*
+!asset-bank/umum/icons/
 examples
 scratch
 .venv

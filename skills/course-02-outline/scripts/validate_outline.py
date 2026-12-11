@@ -6,6 +6,8 @@ import re
 import sys
 from urllib.parse import urlparse
 
+ALLOWED_GRADE_PROFILES = {"SD", "SMP", "SMA", "UMUM"}
+
 
 def is_full_page_url(url: str) -> bool:
     """Return True iff url is an http(s) URL pointing to a specific page/resource (not domain-only)."""
@@ -46,8 +48,12 @@ def validate_outline(course_dir: str, schema_path: str | None = None, warn_kb: i
 
     approved_paths: set[str] | None = None
     rejected_paths: set[str] = set()
+    manifest_ill: int | None = None
     if os.path.exists(manifest_path):
         manifest = load_json(manifest_path)
+        raw_m_ill = manifest.get("illustration_pct")
+        if isinstance(raw_m_ill, int) and not isinstance(raw_m_ill, bool):
+            manifest_ill = raw_m_ill
         approved_paths = set()
         for src in manifest.get("sources", []):
             fp = src.get("file_path")
@@ -62,10 +68,27 @@ def validate_outline(course_dir: str, schema_path: str | None = None, warn_kb: i
         if not outline.get(key):
             raise ValueError(f"Missing or empty required field: {key}")
 
+    raw_profile = outline.get("grade_profile")
+    if raw_profile is not None and raw_profile not in ALLOWED_GRADE_PROFILES:
+        raise ValueError(f"Invalid grade_profile '{raw_profile}' (expected {sorted(ALLOWED_GRADE_PROFILES)})")
+    raw_ill = outline.get("illustration_pct")
+    if raw_ill is not None and (isinstance(raw_ill, bool) or not isinstance(raw_ill, int) or not (0 <= raw_ill <= 100)):
+        raise ValueError(f"Invalid illustration_pct '{raw_ill}' (expected integer 0..100)")
+
+    warnings: list[str] = []
+    if manifest_ill is not None:
+        if raw_ill is None:
+            warnings.append(
+                f"outline.json omits 'illustration_pct' (sources_manifest.json sets {manifest_ill}%); carry it over to outline.json so course-03-split inherits it"
+            )
+        elif raw_ill != manifest_ill:
+            warnings.append(
+                f"outline.json illustration_pct={raw_ill}% differs from sources_manifest.json ({manifest_ill}%)"
+            )
+
     chapters = outline["chapters"]
     seen_ch: set[str] = set()
     seen_sub: set[str] = set()
-    warnings: list[str] = []
     sub_count = 0
 
     for ch_idx, ch in enumerate(chapters, 1):

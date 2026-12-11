@@ -14,6 +14,15 @@
     "course_title": { "type": "string", "minLength": 1 },
     "topic": { "type": "string", "minLength": 1 },
     "target_level": { "type": "string", "minLength": 1 },
+    "grade_profile": {
+      "type": "string",
+      "enum": ["SD", "SMP", "SMA", "UMUM"]
+    },
+    "illustration_pct": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
     "language": { "type": "string", "default": "id" },
     "course_summary": { "type": "string" },
     "fact_corrections": {

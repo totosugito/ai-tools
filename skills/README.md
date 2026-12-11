@@ -63,7 +63,7 @@ Pipeline ini merujuk beberapa skill spesialis eksternal (opsional tergantung inf
   ```
 - **Fallback stdlib:** `manage_manifest.py`, `validate_outline.py`, `validate_plan.py`, `unit_helper.py`, `compile_soal_md.py`, `validate_content.py`, `build_index.py`, dan parser HTML/JPEG/PNG/YAML bawaannya tetap berjalan menggunakan Python 3.10+ stdlib saja.
 - **CLI opsional untuk optimasi gambar:** `pngquant` (kompresi PNG 8-bit) serta ImageMagick (`magick`/`convert`) atau `ffmpeg` sebagai fallback resize PNG/JPEG di `optimize_images.py` saat `Pillow` belum terpasang.
-- **Granularitas visual (`full` / `per_item_icon` / `per_item_spot`) & 4 tier ukuran gambar:** `icon` (`128 px`), `compact` (`640 px`), `medium` (`840 px`), `wide` (`1120 px`) — dapat di-override per berkas lewat `<course_dir>/content/charts/image_sizes.json`.
+- **Granularitas visual (`full` / `per_item_icon` / `per_item_spot`) & 4 tier ukuran gambar:** `icon` (`48 px` default, maks `128 px` — katalog starter di `asset-bank/umum/icons/index.json`), `compact` (`640 px`), `medium` (`840 px`), `wide` (`1120 px`) — dapat di-override per berkas lewat `<course_dir>/content/charts/image_sizes.json`.
 - **Menjalankan Automated Tests:**
   ```bash
   python3 -m unittest discover -s tests -v

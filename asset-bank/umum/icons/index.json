@@ -1,0 +1,44 @@
+{
+  "category": "umum/icons",
+  "description": "Katalog ikon SVG datar ringkas (1:1, bebas teks, tanpa dependensi font) untuk tabel per_item_icon dan sub-bagian materi.",
+  "recommended_inline_px": 48,
+  "max_width_px": 128,
+  "icons": [
+    {
+      "id": "fraction_circle",
+      "file": "fraction_circle.svg",
+      "tags": ["pecahan", "bagian", "rasional", "matematika"],
+      "description": "Lingkaran pecahan terbagi empat dengan dua juring berwarna biru dan oranye."
+    },
+    {
+      "id": "balance_scale",
+      "file": "balance_scale.svg",
+      "tags": ["perbandingan", "massa", "persamaan", "matematika", "fisika"],
+      "description": "Timbangan dua lengan simetris dengan simbol perbandingan < dan >."
+    },
+    {
+      "id": "bar_chart_trend",
+      "file": "bar_chart_trend.svg",
+      "tags": ["relasi", "grafik", "data", "persen", "statistika"],
+      "description": "Tiga batang bertingkat dengan panah tren naik untuk perbandingan nilai dan data."
+    },
+    {
+      "id": "arithmetic_ops",
+      "file": "arithmetic_ops.svg",
+      "tags": ["operasi", "tambah", "kurang", "kali", "bagi", "aritmetika"],
+      "description": "Empat ubin warna berlabel +, -, ×, ÷ dengan bentuk geometris murni."
+    },
+    {
+      "id": "pie_slice",
+      "file": "pie_slice.svg",
+      "tags": ["bagian", "proporsi", "pecahan", "diagram_lingkaran"],
+      "description": "Diagram lingkaran dengan satu juring terpisah untuk konsep pembagian dan pecahan."
+    },
+    {
+      "id": "factor_tree",
+      "file": "factor_tree.svg",
+      "tags": ["faktor", "pohon_faktor", "kpk", "fpb", "hierarki"],
+      "description": "Pohon faktor tiga tingkat berwarna untuk KPK, FPB, atau hierarki bercabang."
+    }
+  ]
+}
