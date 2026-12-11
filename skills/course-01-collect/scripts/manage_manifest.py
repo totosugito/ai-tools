@@ -18,6 +18,7 @@ VALID_TYPES = {"local", "web"}
 VALID_STATUSES = {"pending_review", "approved", "rejected"}
 VALID_SCOPE_CHECKS = {"pending", "in_scope", "partial", "out_of_scope_suspect"}
 VALID_GRADE_FITS = {"pending", "exact_match", "too_basic", "too_advanced", "mixed_general"}
+DEFAULT_ILLUSTRATION_PCT = {"SD": 75, "SMP": 50, "SMA": 35, "UNIV": 25, "UMUM": 25}
 
 _BAND_RANK = {"SD": 1, "SMP": 2, "SMA": 3, "UNIV": 4}
 _LOWER_ADVANCED_TERMS = (
@@ -156,6 +157,47 @@ def save_manifest(course_dir: str, data: dict) -> str:
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
     return path
+
+
+def cmd_init(
+    course_dir: str,
+    topic: str | None = None,
+    normalized_topic: str | None = None,
+    target_level: str | None = None,
+    illustration_pct: int | None = None,
+) -> int:
+    course_abs = os.path.abspath(course_dir)
+    os.makedirs(os.path.join(course_abs, "sources", "local"), exist_ok=True)
+    os.makedirs(os.path.join(course_abs, "sources", "web"), exist_ok=True)
+    manifest = load_manifest(course_abs)
+
+    if topic is not None:
+        manifest["topic"] = topic
+    if normalized_topic is not None:
+        manifest["normalized_topic"] = normalized_topic
+    if target_level is not None:
+        manifest["target_level"] = target_level
+
+    if illustration_pct is not None:
+        if (
+            isinstance(illustration_pct, bool)
+            or not isinstance(illustration_pct, int)
+            or not (0 <= illustration_pct <= 100)
+        ):
+            raise ValueError(f"Invalid illustration_pct '{illustration_pct}' (expected integer 0..100)")
+        manifest["illustration_pct"] = illustration_pct
+    elif manifest.get("illustration_pct") is None:
+        eff_level = manifest.get("target_level") or ""
+        if eff_level:
+            band = _detect_target_band(eff_level) or "UMUM"
+            manifest["illustration_pct"] = DEFAULT_ILLUSTRATION_PCT.get(band, 25)
+
+    out_path = save_manifest(course_abs, manifest)
+    print(
+        f"Initialized manifest -> {out_path} "
+        f"(target_level={manifest.get('target_level')!r}, illustration_pct={manifest.get('illustration_pct')})"
+    )
+    return 0
 
 
 def _next_local_index(sources: list[dict]) -> int:
@@ -420,6 +462,9 @@ def validate_manifest(course_dir: str, schema_path: str | None = None) -> list[s
         raise ValueError("Missing or invalid 'sources' list")
     if not isinstance(manifest.get("rejected_urls"), list):
         raise ValueError("Missing or invalid 'rejected_urls' list")
+    raw_ill = manifest.get("illustration_pct")
+    if raw_ill is not None and (isinstance(raw_ill, bool) or not isinstance(raw_ill, int) or not (0 <= raw_ill <= 100)):
+        raise ValueError(f"Invalid illustration_pct '{raw_ill}' (expected integer 0..100)")
 
     rejected_url_set = set(manifest["rejected_urls"])
     seen_ids: set[str] = set()
@@ -488,6 +533,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Manage <course_dir>/sources_manifest.json and sources_review.md.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
+    p_init = sub.add_parser("init", help="Initialize sources_manifest.json with topic, target_level, and default/override illustration_pct")
+    p_init.add_argument("--course-dir", required=True)
+    p_init.add_argument("--topic", default=None)
+    p_init.add_argument("--normalized-topic", default=None)
+    p_init.add_argument("--target-level", default=None)
+    p_init.add_argument("--illustration-pct", type=int, default=None)
+
     p_add = sub.add_parser("add-local", help="Register local files into sources_manifest.json")
     p_add.add_argument("--course-dir", required=True)
     p_add.add_argument("--files", nargs="+", required=True)
@@ -513,6 +565,14 @@ def main() -> int:
 
     args = parser.parse_args()
     try:
+        if args.cmd == "init":
+            return cmd_init(
+                args.course_dir,
+                topic=args.topic,
+                normalized_topic=args.normalized_topic,
+                target_level=args.target_level,
+                illustration_pct=args.illustration_pct,
+            )
         if args.cmd == "add-local":
             return cmd_add_local(args.course_dir, args.files, tag=args.tag, summary=args.summary, status=args.status)
         if args.cmd == "check-grade":

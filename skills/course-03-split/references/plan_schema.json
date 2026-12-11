@@ -11,6 +11,11 @@
       "type": "string",
       "enum": ["SD", "SMP", "SMA", "UMUM"]
     },
+    "illustration_pct": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
     "course_summary": { "type": "string" },
     "cover_source_url": { "type": "string" },
     "scope_boundaries": {

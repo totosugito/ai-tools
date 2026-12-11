@@ -25,7 +25,7 @@ python3 <SKILL_DIR>/scripts/unit_helper.py list --course-dir "<course_dir>" --ty
 # Ambil konteks 1 unit target
 python3 <SKILL_DIR>/scripts/unit_helper.py get --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
-Perhatikan `target_level`, `scope_boundaries` (`included`/`excluded`), `fact_corrections`, `unit.params`, `unit.output_path`, dan `unit.source_citations`.
+Perhatikan `target_level`, `grade_profile`, `illustration_pct`, `scope_boundaries` (`included`/`excluded`), `fact_corrections`, `unit.params`, `unit.output_path`, dan `unit.source_citations`. *(Jika `illustration_pct == 0`, lewati pembuatan gambar dan fokuskan pada teks serta tabel Markdown GFM.)*
 
 ### Langkah 2: Baca Sumber Sesuai `line_range` & `focus_sections`
 1. Baca hanya rentang `line_range` dan `focus_sections` pada tiap entri `unit.source_citations`.

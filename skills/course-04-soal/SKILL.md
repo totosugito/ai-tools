@@ -24,7 +24,7 @@ python3 <SKILL_DIR>/scripts/unit_helper.py list --course-dir "<course_dir>" --ty
 # Ambil konteks 1 unit target
 python3 <SKILL_DIR>/scripts/unit_helper.py get --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
-Perhatikan `target_level`, `scope_boundaries`, `fact_corrections`, `unit.questions_dir` (default `content/soal/<bab>_<subbab>`), `unit.output_path`, dan `unit.params` (`display_count`, `exercise_count`, `example_count`, `question_types`, `difficulty_mix`, `visual_question_min`).
+Perhatikan `target_level`, `grade_profile`, `illustration_pct`, `scope_boundaries`, `fact_corrections`, `unit.questions_dir` (default `content/soal/<bab>_<subbab>`), `unit.output_path`, dan `unit.params` (`display_count`, `exercise_count`, `example_count`, `question_types`, `difficulty_mix`, `visual_question_min`). *(Jika `illustration_pct == 0`, tidak perlu membuat ilustrasi gambar; gunakan teks atau tabel Markdown bila relevan.)*
 
 ### Langkah 2: Baca Sumber & Sinkron Istilah
 1. Baca referensi di `unit.source_citations` sesuai `line_range` dan `focus_sections`.

@@ -67,6 +67,7 @@ def cmd_get(course_dir: str, unit_id: str) -> int:
         "topic": plan.get("topic"),
         "target_level": plan.get("target_level"),
         "grade_profile": plan.get("grade_profile"),
+        "illustration_pct": plan.get("illustration_pct"),
         "scope_boundaries": plan.get("scope_boundaries", {}),
         "fact_corrections": plan.get("fact_corrections", []),
         "unit": target,

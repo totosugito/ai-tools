@@ -25,6 +25,20 @@ def load_json(path: str) -> dict:
 ALLOWED_DB_QUESTION_TYPES = {"multiple_choice", "multiple_select", "statement_reasoning"}
 ALLOWED_GRADE_PROFILES = {"SD", "SMP", "SMA", "UMUM"}
 LEGACY_ESSAY_TYPES = {"essay", "isian", "uraian", "uraian_singkat"}
+DEFAULT_ILLUSTRATION_PCT = {"SD": 75, "SMP": 50, "SMA": 35, "UMUM": 25}
+
+
+def _expected_visual_mins(pct: int) -> tuple[int, int]:
+    """Return (min_visuals for TIPE_TEXT, visual_question_min for TIPE_SOAL)."""
+    if pct <= 0:
+        return (0, 0)
+    if pct <= 30:
+        return (0, 1)
+    if pct <= 60:
+        return (1, 1)
+    if pct <= 85:
+        return (2, 2)
+    return (3, 3)
 
 
 def _infer_grade_profile(target_level: str) -> str:
@@ -74,6 +88,12 @@ def validate_plan(
     if raw_profile is not None and raw_profile not in ALLOWED_GRADE_PROFILES:
         raise ValueError(f"Invalid grade_profile '{raw_profile}' (expected {sorted(ALLOWED_GRADE_PROFILES)})")
     grade_profile = raw_profile or _infer_grade_profile(plan.get("target_level", ""))
+
+    raw_ill = plan.get("illustration_pct")
+    if raw_ill is not None and (isinstance(raw_ill, bool) or not isinstance(raw_ill, int) or not (0 <= raw_ill <= 100)):
+        raise ValueError(f"Invalid illustration_pct '{raw_ill}' (expected integer 0..100)")
+    eff_ill = raw_ill if raw_ill is not None else DEFAULT_ILLUSTRATION_PCT.get(grade_profile, 50)
+    exp_text_vis, exp_soal_vis = _expected_visual_mins(eff_ill)
 
     sb = plan["scope_boundaries"]
     if not isinstance(sb.get("included"), list) or not isinstance(sb.get("excluded"), list):
@@ -157,17 +177,17 @@ def validate_plan(
                 warnings.append(msg)
 
             vis_q_min = params.get("visual_question_min")
-            if grade_profile == "SD" and (ex_cnt is None or ex_cnt >= 5):
-                if vis_q_min is None or vis_q_min < 2:
+            if exp_soal_vis > 0 and (ex_cnt is None or ex_cnt >= 5):
+                if vis_q_min is None or vis_q_min < exp_soal_vis:
                     warnings.append(
-                        f"{uid}: grade_profile='SD' recommends params.visual_question_min >= 2 (got {vis_q_min})"
+                        f"{uid}: illustration_pct={eff_ill}% (grade_profile='{grade_profile}') recommends params.visual_question_min >= {exp_soal_vis} (got {vis_q_min})"
                     )
 
         elif utype == "TIPE_TEXT":
             min_vis = params.get("min_visuals")
-            if grade_profile == "SD" and (min_vis is None or min_vis < 2):
+            if exp_text_vis > 0 and (min_vis is None or min_vis < exp_text_vis):
                 warnings.append(
-                    f"{uid}: grade_profile='SD' recommends params.min_visuals >= 2 (got {min_vis})"
+                    f"{uid}: illustration_pct={eff_ill}% (grade_profile='{grade_profile}') recommends params.min_visuals >= {exp_text_vis} (got {min_vis})"
                 )
 
         if u.get("status") not in ("planned", "in_progress", "done", "skipped"):

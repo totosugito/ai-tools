@@ -7,6 +7,7 @@
     "topic": { "type": "string" },
     "normalized_topic": { "type": "string" },
     "target_level": { "type": "string" },
+    "illustration_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
     "sources": {
       "type": "array",
       "items": {

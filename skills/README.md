@@ -8,7 +8,7 @@ Kumpulan skill modular 5 tahap untuk menyusun materi kursus terstruktur (materi 
 
 | Tahap | Skill | Output Utama | Gate / Validator |
 | :--- | :--- | :--- | :--- |
-| **1. Collect** | [course-01-collect](course-01-collect/SKILL.md) | `sources/local/`, `sources/web/articles/`, `sources_manifest.json`, `sources_review.md` | **WAJIB berhenti** untuk kurasi user (`manage_manifest.py check-grade` & `validate` — wajib full URL) |
+| **1. Collect** | [course-01-collect](course-01-collect/SKILL.md) | `sources/local/`, `sources/web/articles/`, `sources_manifest.json`, `sources_review.md` | **Langkah 0 konfirmasi default** (`init --illustration-pct`), lalu **WAJIB berhenti** untuk kurasi user (`manage_manifest.py check-grade` & `validate` — wajib full URL) |
 | **2. Outline** | [course-02-outline](course-02-outline/SKILL.md) | `outline.json`, `outline.md` | `validate_outline.py` + review struktur & jangkar kurikulum lokal *(loop balik ke Tahap 1 jika `needs_more_sources`)* |
 | **3. Split** | [course-03-split](course-03-split/SKILL.md) | `course_plan.json`, `course_plan.md` | `validate_plan.py --strict-db` + penetapan `grade_profile` (`SD`/`SMP`/`SMA`/`UMUM`) |
 | **4a. Text** | [course-04-text](course-04-text/SKILL.md) | `content/<bab>_<subbab>_TEXT_<slug>.md` | `unit_helper.py get/mark` (`--local-pct/--web-pct/--ai-pct`) + [writing_standards.md](_shared/writing_standards.md) & [grade_profiles.md](_shared/grade_profiles.md) |
@@ -62,7 +62,8 @@ Pipeline ini merujuk beberapa skill spesialis eksternal (opsional tergantung inf
   pip install -r skills/requirements-skills.txt
   ```
 - **Fallback stdlib:** `manage_manifest.py`, `validate_outline.py`, `validate_plan.py`, `unit_helper.py`, `compile_soal_md.py`, `validate_content.py`, `build_index.py`, dan parser HTML/JPEG/PNG/YAML bawaannya tetap berjalan menggunakan Python 3.10+ stdlib saja.
-- **CLI opsional untuk optimasi gambar:** `pngquant` (untuk kompresi PNG 8-bit di `optimize_images.py`; jika belum terpasang, otomatis fallback ke Pillow quantization).
+- **CLI opsional untuk optimasi gambar:** `pngquant` (kompresi PNG 8-bit) serta ImageMagick (`magick`/`convert`) atau `ffmpeg` sebagai fallback resize PNG/JPEG di `optimize_images.py` saat `Pillow` belum terpasang.
+- **Granularitas visual (`full` / `per_item_icon` / `per_item_spot`) & 4 tier ukuran gambar:** `icon` (`128 px`), `compact` (`640 px`), `medium` (`840 px`), `wide` (`1120 px`) — dapat di-override per berkas lewat `<course_dir>/content/charts/image_sizes.json`.
 - **Menjalankan Automated Tests:**
   ```bash
   python3 -m unittest discover -s tests -v

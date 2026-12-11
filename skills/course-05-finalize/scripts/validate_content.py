@@ -10,6 +10,20 @@ from urllib.parse import urlparse
 
 ALLOWED_DB_TYPES = {"multiple_choice", "multiple_select", "statement_reasoning"}
 ALLOWED_GRADE_PROFILES = {"SD", "SMP", "SMA", "UMUM"}
+DEFAULT_ILLUSTRATION_PCT = {"SD": 75, "SMP": 50, "SMA": 35, "UMUM": 25}
+
+
+def _expected_visual_mins(pct: int) -> tuple[int, int]:
+    """Return (min_visuals for TIPE_TEXT, visual_question_min for TIPE_SOAL)."""
+    if pct <= 0:
+        return (0, 0)
+    if pct <= 30:
+        return (0, 1)
+    if pct <= 60:
+        return (1, 1)
+    if pct <= 85:
+        return (2, 2)
+    return (3, 3)
 ALLOWED_CALLOUT_PREFIXES = {"Tip", "Info", "Peringatan", "Sukses"}
 
 
@@ -395,6 +409,11 @@ def _check_global_prose_rules(
             warnings.append(f"{label}: BlockNote callout '**{prefix}:**' has empty content on the prefix line")
 
 
+def _is_icon_image(img_ref: str) -> bool:
+    fname = os.path.basename(img_ref.split("?")[0]).lower()
+    return fname.startswith(("icon_", "ikon_")) or "_icon_" in fname or "_ikon_" in fname
+
+
 def _check_images_and_captions(
     label: str,
     txt: str,
@@ -404,13 +423,41 @@ def _check_images_and_captions(
     strict_db: bool,
 ) -> None:
     lines = txt.splitlines()
+    table_has_standalone_icon_col = False
+    table_icon_col_warned = False
     for idx, line in enumerate(lines):
+        in_table_row = line.lstrip().startswith("|")
+        if not in_table_row:
+            table_has_standalone_icon_col = False
+            table_icon_col_warned = False
+        elif idx + 1 < len(lines) and GFM_TABLE_SEP_RE.match(lines[idx + 1].strip()):
+            headers = [c.strip().strip("*` ").lower() for c in line.strip().strip("|").split("|")]
+            table_has_standalone_icon_col = any(h in {"ikon", "icon", "gambar", "simbol"} for h in headers)
+            table_icon_col_warned = False
         for m in re.finditer(r"!\[([^\]]*)\]\(([^)]+)\)", line):
             alt, img_ref = m.group(1).strip(), m.group(2).strip()
+            is_icon = _is_icon_image(img_ref)
+            is_svg = img_ref.split("?")[0].lower().endswith(".svg")
             if not img_ref.startswith(("http://", "https://", "data:")):
                 img_abs = os.path.normpath(os.path.join(base_dir, img_ref))
                 if not os.path.exists(img_abs):
                     errors.append(f"{label}: broken local image link '{img_ref}' -> expected at {img_abs}")
+                elif is_icon:
+                    if not is_svg:
+                        iw = _get_image_width(img_abs)
+                        if iw is None:
+                            warnings.append(f"{label}: could not determine pixel width for icon '{img_ref}'")
+                        elif iw > 256:
+                            warnings.append(
+                                f"{label}: icon image '{img_ref}' width={iw}px exceeds recommended 256px "
+                                "(resize to <=128px or run optimize_images.py)"
+                            )
+                    size_kb = os.path.getsize(img_abs) / 1024.0
+                    if size_kb > 40:
+                        warnings.append(
+                            f"{label}: icon image '{img_ref}' size={size_kb:.0f}KB exceeds recommended 40KB "
+                            "(run optimize_images.py)"
+                        )
                 else:
                     iw = _get_image_width(img_abs)
                     if iw is None:
@@ -418,6 +465,33 @@ def _check_images_and_captions(
                     elif iw < 400:
                         msg = f"{label}: image '{img_ref}' width={iw}px is below 400px minimum"
                         (errors if strict_db else warnings).append(msg)
+                    else:
+                        fname_l = os.path.basename(img_abs).lower()
+                        is_wide = fname_l.startswith(("cover", "peta_materi", "roadmap")) or "_wide_" in fname_l
+                        max_w_warn = 1280 if is_wide else 1000
+                        max_kb_warn = 350 if is_wide else 250
+                        if iw > max_w_warn:
+                            warnings.append(
+                                f"{label}: image '{img_ref}' width={iw}px exceeds recommended {max_w_warn}px "
+                                "(use proportional sizing or run optimize_images.py)"
+                            )
+                        size_kb = os.path.getsize(img_abs) / 1024.0
+                        if size_kb > max_kb_warn:
+                            warnings.append(
+                                f"{label}: image '{img_ref}' size={size_kb:.0f}KB exceeds recommended {max_kb_warn}KB "
+                                "(run optimize_images.py)"
+                            )
+            if is_icon and in_table_row:
+                if table_has_standalone_icon_col and not table_icon_col_warned:
+                    warnings.append(
+                        f"{label}: table uses standalone 'Ikon/Icon/Gambar' column for '{img_ref}'; "
+                        "attach per-item icons inline in the label/Subbab cell instead (e.g. '| ![...](...) **A** |')"
+                    )
+                    table_icon_col_warned = True
+                if not alt:
+                    warnings.append(f"{label}: icon image '{img_ref}' has empty alt text")
+                continue
+
             if len(alt) < 10:
                 warnings.append(f"{label}: image alt text '{alt}' is short (<10 chars); use descriptive alt text")
 
@@ -553,6 +627,7 @@ def _validate_db_pool(
     strict_db: bool,
     target_level: str = "",
     grade_profile: str = "",
+    illustration_pct: int | None = None,
 ) -> None:
     def _report(msg: str) -> None:
         (errors if strict_db else warnings).append(msg)
@@ -695,12 +770,22 @@ def _validate_db_pool(
         _check_full_urls(f"{uid}/examples.md", ex_txt, errors, warnings, strict_db)
         _check_images_and_captions(f"{uid}/examples.md", ex_txt, qdir_abs, errors, warnings, strict_db)
 
+    eff_ill = (
+        illustration_pct
+        if illustration_pct is not None
+        else DEFAULT_ILLUSTRATION_PCT.get(grade_profile, 50)
+    )
+    _, exp_soal_vis = _expected_visual_mins(eff_ill)
     vis_min = params.get("visual_question_min")
-    eff_vis_min = vis_min if isinstance(vis_min, int) else (2 if grade_profile == "SD" and len(q_files) >= 5 else None)
-    if eff_vis_min is not None and visual_q_count < eff_vis_min:
+    eff_vis_min = (
+        vis_min
+        if isinstance(vis_min, int)
+        else (exp_soal_vis if exp_soal_vis > 0 and len(q_files) >= 5 else None)
+    )
+    if eff_vis_min is not None and eff_vis_min > 0 and visual_q_count < eff_vis_min:
         warnings.append(
             f"{uid}: pool has {visual_q_count} visual question(s), below expected minimum={eff_vis_min}"
-            + (" (grade_profile='SD')" if vis_min is None else "")
+            + (f" (grade_profile='{grade_profile}', illustration_pct={eff_ill}%)" if vis_min is None else "")
         )
 
     want_mix = params.get("difficulty_mix")
@@ -762,6 +847,11 @@ def validate_content(
     if raw_profile is not None and raw_profile not in ALLOWED_GRADE_PROFILES:
         raise ValueError(f"Invalid grade_profile '{raw_profile}' (expected {sorted(ALLOWED_GRADE_PROFILES)})")
     grade_profile = raw_profile or _infer_grade_profile(target_level)
+    raw_ill = plan.get("illustration_pct")
+    if raw_ill is not None and (isinstance(raw_ill, bool) or not isinstance(raw_ill, int) or not (0 <= raw_ill <= 100)):
+        raise ValueError(f"Invalid illustration_pct '{raw_ill}' (expected integer 0..100)")
+    eff_ill = raw_ill if raw_ill is not None else DEFAULT_ILLUSTRATION_PCT.get(grade_profile, 50)
+    exp_text_vis, _ = _expected_visual_mins(eff_ill)
     excluded_terms = plan.get("scope_boundaries", {}).get("excluded", []) or []
     errors: list[str] = []
     warnings: list[str] = []
@@ -843,13 +933,13 @@ def validate_content(
             if params.get("include_summary") and "## Rangkuman" not in txt:
                 errors.append(f"{uid}: params.include_summary=true but missing '## Rangkuman'")
             min_vis = params.get("min_visuals")
-            eff_min_vis = min_vis if isinstance(min_vis, int) else (2 if grade_profile == "SD" else None)
-            if eff_min_vis is not None:
+            eff_min_vis = min_vis if isinstance(min_vis, int) else (exp_text_vis if exp_text_vis > 0 else None)
+            if eff_min_vis is not None and eff_min_vis > 0:
                 vis_cnt = len(re.findall(r"!\[[^\]]*\]\([^)]+\)", txt))
                 if vis_cnt < eff_min_vis:
                     warnings.append(
                         f"{uid}: has {vis_cnt} visual(s), below expected minimum={eff_min_vis}"
-                        + (" (grade_profile='SD')" if min_vis is None else "")
+                        + (f" (grade_profile='{grade_profile}', illustration_pct={eff_ill}%)" if min_vis is None else "")
                     )
 
         elif utype == "TIPE_SOAL":
@@ -870,6 +960,7 @@ def validate_content(
                         strict_db,
                         target_level=target_level,
                         grade_profile=grade_profile,
+                        illustration_pct=eff_ill,
                     )
             else:
                 ex_cnt = len(re.findall(r"^### Contoh Soal \d+", txt, re.M))

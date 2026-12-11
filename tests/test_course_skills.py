@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -264,6 +265,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
                             "display_count": 5,
                             "exercise_count": 5,
                             "question_types": ["multiple_choice", "multiple_select", "statement_reasoning"],
+                            "visual_question_min": 1,
                         },
                         "source_files": ["sources/local/s1.md"],
                         "source_citations": [
@@ -299,6 +301,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
                     "topic": "Demo",
                     "target_level": "SMP",
                     "grade_profile": "SMP",
+                    "illustration_pct": 50,
                     "scope_boundaries": {"included": ["A"], "excluded": ["B"]},
                     "units": [
                         {
@@ -327,6 +330,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
             with contextlib.redirect_stdout(buf):
                 self.assertEqual(uh.cmd_get(tmp, "u_01_01_01"), 0)
             self.assertEqual(json.loads(buf.getvalue()).get("grade_profile"), "SMP")
+            self.assertEqual(json.loads(buf.getvalue()).get("illustration_pct"), 50)
             # Invalid provenance sum should fail
             self.assertEqual(uh.cmd_mark(tmp, "u_01_01_01", "done", local_pct=50, web_pct=20, ai_pct=20), 1)
             self.assertEqual(uh.cmd_mark(tmp, "u_01_01_01", "done", local_pct=60, web_pct=20, ai_pct=20), 0)
@@ -1127,6 +1131,241 @@ class CourseSkillsTestSuite(unittest.TestCase):
             self.assertEqual(errs, [])
             self.assertTrue(any("grade_profile='SD'" in w and "visual(s)" in w for w in content_warns), content_warns)
             self.assertTrue(any("grade_profile='SD'" in w and "visual question(s)" in w for w in content_warns), content_warns)
+
+    def test_15_tiered_image_sizing_and_oversized_warnings(self) -> None:
+        opt = load_module("optimize_images", "course-05-finalize/scripts/optimize_images.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+
+        overrides = {"custom_tier.png": "compact", "custom_px.png": 520}
+        self.assertEqual(opt.resolve_image_tier("cover_topik.jpg", overrides), ("wide", 1120))
+        self.assertEqual(opt.resolve_image_tier("peta_materi_sd.jpg", overrides), ("wide", 1120))
+        self.assertEqual(opt.resolve_image_tier("diagram_simple_pecahan.png", overrides), ("compact", 640))
+        self.assertEqual(opt.resolve_image_tier("gambar_soal_01.png", overrides), ("compact", 640))
+        self.assertEqual(opt.resolve_image_tier("diagram_konsep.png", overrides), ("medium", 840))
+        self.assertEqual(opt.resolve_image_tier("custom_tier.png", overrides), ("compact", 640))
+        self.assertEqual(opt.resolve_image_tier("custom_px.png", overrides), ("override", 520))
+
+        # Verify actual resize of oversized compact PNG via optimize_images.py + validate_content warning
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            simple_png = os.path.join(course_dir, "content", "images", "diagram_simple_test.png")
+            write_bytes(simple_png, make_png(1400, 700))
+            t_path = os.path.join(course_dir, "content", "01_01_TEXT_sel.md")
+            with open(t_path, encoding="utf-8") as f:
+                t_txt = f.read()
+            write_text(
+                t_path,
+                t_txt.replace(
+                    "## Rangkuman",
+                    "![Diagram sederhana pecahan](images/diagram_simple_test.png)\n\n"
+                    "*Gambar: Diagram sederhana untuk uji batas ukuran. (Ilustrasi dibuat dengan AI)*\n\n## Rangkuman",
+                ),
+            )
+
+            errs, warns = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs, [])
+            self.assertTrue(any("exceeds recommended 1000px" in w for w in warns), warns)
+
+            res = subprocess.run(
+                [sys.executable, os.path.join(SKILLS_ROOT, "course-05-finalize", "scripts", "optimize_images.py"), "--course-dir", course_dir],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+            self.assertLessEqual(opt._get_image_width(simple_png), 640)
+
+            errs2, warns2 = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs2, [])
+            self.assertFalse(any("exceeds recommended 1000px" in w for w in warns2), warns2)
+
+    def test_16_illustration_pct_defaults_and_overrides(self) -> None:
+        vp = load_module("validate_plan", "course-03-split/scripts/validate_plan.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        bi = load_module("build_index", "course-05-finalize/scripts/build_index.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+
+        expected_defaults = {"SD": 75, "SMP": 50, "SMA": 35, "UMUM": 25}
+        self.assertEqual(vp.DEFAULT_ILLUSTRATION_PCT, expected_defaults)
+        self.assertEqual(vc.DEFAULT_ILLUSTRATION_PCT, expected_defaults)
+
+        boundary_cases = [
+            (0, (0, 0)),
+            (1, (0, 1)),
+            (30, (0, 1)),
+            (31, (1, 1)),
+            (60, (1, 1)),
+            (61, (2, 2)),
+            (85, (2, 2)),
+            (86, (3, 3)),
+            (100, (3, 3)),
+        ]
+        for pct, mins in boundary_cases:
+            self.assertEqual(vp._expected_visual_mins(pct), mins, msg=f"vp pct={pct}")
+            self.assertEqual(vc._expected_visual_mins(pct), mins, msg=f"vc pct={pct}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["target_level"] = "SD Kelas 6"
+            plan["grade_profile"] = "SD"
+            plan["illustration_pct"] = 0
+            plan["units"][3]["status"] = "skipped"
+            plan["units"][0]["params"].pop("min_visuals", None)
+            plan["units"][2]["params"].pop("visual_question_min", None)
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+
+            t_path = os.path.join(course_dir, "content", "01_01_TEXT_sel.md")
+            with open(t_path, encoding="utf-8") as f:
+                t_txt = f.read()
+            write_text(t_path, re.sub(r"!\[[^\]]*\]\([^)]+\)\n+(?:\*Gambar:[^\n]*\n+)?", "", t_txt))
+
+            q1_path = os.path.join(course_dir, "content", "soal", "01_01", "pool", "q01.md")
+            with open(q1_path, encoding="utf-8") as f:
+                q1_txt = f.read()
+            write_text(q1_path, re.sub(r"!\[[^\]]*\]\([^)]+\)\n+(?:\*Gambar:[^\n]*\n+)?", "", q1_txt))
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            plan_warns = vp.validate_plan(course_dir, strict_db=True)
+            self.assertFalse(
+                any("min_visuals" in w or "visual_question_min" in w for w in plan_warns),
+                plan_warns,
+            )
+
+            errs, content_warns = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs, [])
+            self.assertFalse(
+                any("visual(s)" in w or "visual question(s)" in w for w in content_warns),
+                content_warns,
+            )
+
+            bi.build_index(course_dir)
+            with open(os.path.join(course_dir, "COURSE_REPORT.md"), encoding="utf-8") as f:
+                report_zero = f.read()
+            self.assertIn("- **Target Ilustrasi (`illustration_pct`):** 0%", report_zero)
+
+            # High override on SMA -> expects >= 3 visuals
+            plan["target_level"] = "SMA Kelas 11"
+            plan["grade_profile"] = "SMA"
+            plan["illustration_pct"] = 90
+            plan["units"][0]["params"]["min_visuals"] = 1
+            plan["units"][2]["params"]["visual_question_min"] = 1
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+
+            high_warns = vp.validate_plan(course_dir, strict_db=True)
+            self.assertTrue(any("min_visuals >= 3" in w for w in high_warns), high_warns)
+            self.assertTrue(any("visual_question_min >= 3" in w for w in high_warns), high_warns)
+
+            bi.build_index(course_dir)
+            with open(os.path.join(course_dir, "COURSE_REPORT.md"), encoding="utf-8") as f:
+                report_high = f.read()
+            self.assertIn("- **Target Ilustrasi (`illustration_pct`):** 90%", report_high)
+
+            for bad_pct in (120, -5, True):
+                plan["illustration_pct"] = bad_pct
+                write_json(os.path.join(course_dir, "course_plan.json"), plan)
+                with self.assertRaises(ValueError, msg=f"validate_plan bad={bad_pct!r}"):
+                    vp.validate_plan(course_dir, strict_db=True)
+                with self.assertRaises(ValueError, msg=f"validate_content bad={bad_pct!r}"):
+                    vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+
+    def test_17_per_item_icons_and_manifest_init(self) -> None:
+        opt = load_module("optimize_images", "course-05-finalize/scripts/optimize_images.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+        mm = load_module("manage_manifest", "course-01-collect/scripts/manage_manifest.py")
+
+        overrides = {"custom_icon.png": "icon"}
+        for fname in ("icon_pecahan.png", "ikon_timbangan.png", "subbab_icon_a.png", "custom_icon.png"):
+            self.assertEqual(opt.resolve_image_tier(fname, overrides), ("icon", 128), msg=fname)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            icon_resize = os.path.join(course_dir, "content", "images", "icon_pecahan.png")
+            write_bytes(icon_resize, make_png(400, 400))
+            res = subprocess.run(
+                [sys.executable, os.path.join(SKILLS_ROOT, "course-05-finalize", "scripts", "optimize_images.py"), "--course-dir", course_dir],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+            self.assertLessEqual(opt._get_image_width(icon_resize), 128)
+
+            # Inline 96x96 icon attached to Subbab label inside Markdown table -> 0 errors, 0 warnings
+            icon_small = os.path.join(course_dir, "content", "images", "icon_tabel.png")
+            write_bytes(icon_small, make_png(96, 96))
+            t_path = os.path.join(course_dir, "content", "01_01_TEXT_sel.md")
+            with open(t_path, encoding="utf-8") as f:
+                t_txt = f.read()
+            t_with_icon = t_txt.replace(
+                "## Rangkuman",
+                "| Subbab | Fokus |\n"
+                "| :---: | :--- |\n"
+                "| ![Ikon pecahan](images/icon_tabel.png) **A** | Pecahan senilai |\n\n## Rangkuman",
+            )
+            write_text(t_path, t_with_icon)
+
+            errs, warns = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs, [])
+            self.assertEqual(warns, [], msg=warns)
+
+            # Standalone Ikon column should emit a warning
+            write_text(
+                t_path,
+                t_txt.replace(
+                    "## Rangkuman",
+                    "| Ikon | Subbab | Fokus |\n"
+                    "| :---: | :---: | :--- |\n"
+                    "| ![Ikon pecahan](images/icon_tabel.png) | **A** | Pecahan senilai |\n\n## Rangkuman",
+                ),
+            )
+            errs_col, warns_col = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs_col, [])
+            self.assertTrue(
+                any("standalone 'Ikon/Icon/Gambar' column" in w for w in warns_col),
+                warns_col,
+            )
+
+            # Oversized icon (>256px) should emit an icon width warning
+            icon_big = os.path.join(course_dir, "content", "images", "icon_besar.png")
+            write_bytes(icon_big, make_png(320, 320))
+            write_text(
+                t_path,
+                t_txt.replace(
+                    "## Rangkuman",
+                    "| Subbab | Fokus |\n"
+                    "| :---: | :--- |\n"
+                    "| ![Ikon besar](images/icon_besar.png) **A** | Pecahan senilai |\n\n## Rangkuman",
+                ),
+            )
+            errs_big, warns_big = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs_big, [])
+            self.assertTrue(any("exceeds recommended 256px" in w for w in warns_big), warns_big)
+
+            # manage_manifest.py init auto-default & explicit 0 override & invalid rejection
+            m_dir = os.path.join(tmp, "manifest_init_test")
+            self.assertEqual(mm.cmd_init(m_dir, topic="Pecahan", target_level="SD Kelas 6"), 0)
+            m1 = mm.load_manifest(m_dir)
+            self.assertEqual(m1.get("illustration_pct"), 75)
+            mm.validate_manifest(m_dir)
+
+            self.assertEqual(mm.cmd_init(m_dir, illustration_pct=0), 0)
+            m2 = mm.load_manifest(m_dir)
+            self.assertEqual(m2.get("illustration_pct"), 0)
+            mm.validate_manifest(m_dir)
+
+            for bad_val in (150, -1, True):
+                m2["illustration_pct"] = bad_val
+                mm.save_manifest(m_dir, m2)
+                with self.assertRaises(ValueError, msg=f"bad_val={bad_val!r}"):
+                    mm.validate_manifest(m_dir)
 
 
 if __name__ == "__main__":

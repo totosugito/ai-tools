@@ -356,6 +356,13 @@ def build_index(
     with open(readme_path, "w", encoding="utf-8") as f:
         f.write("\n".join(student_lines).rstrip() + "\n")
 
+    raw_ill = plan.get("illustration_pct")
+    eff_ill = (
+        raw_ill
+        if isinstance(raw_ill, int) and not isinstance(raw_ill, bool)
+        else {"SD": 75, "SMP": 50, "SMA": 35, "UMUM": 25}.get(grade_profile, 50)
+    )
+
     # 2. Build Admin/QA/Curriculum COURSE_REPORT.md
     report_lines: list[str] = [
         f"# Laporan Course: {plan['course_title']}",
@@ -363,6 +370,7 @@ def build_index(
         f"- **Topik:** {plan['topic']}",
         f"- **Jenjang Target:** {plan['target_level']}",
         f"- **Grade Profile:** `{grade_profile}`",
+        f"- **Target Ilustrasi (`illustration_pct`):** {eff_ill}%",
     ]
 
     counts: dict[str, int] = {}

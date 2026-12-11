@@ -24,7 +24,7 @@ python3 <SKILL_DIR>/scripts/unit_helper.py list --course-dir "<course_dir>" --ty
 # Ambil konteks 1 unit target
 python3 <SKILL_DIR>/scripts/unit_helper.py get --course-dir "<course_dir>" --unit-id "<unit_id>"
 ```
-Perhatikan `target_level`, `scope_boundaries`, `fact_corrections`, dan `unit.params` (`target_duration_sec`, `visual_style`).
+Perhatikan `target_level`, `grade_profile`, `illustration_pct`, `scope_boundaries`, `fact_corrections`, dan `unit.params` (`target_duration_sec`, `visual_style`). *(Jika `illustration_pct == 0`, jaga daftar kebutuhan aset tetap minimal atau fokus pada teks layar dan narasi.)*
 
 ### Langkah 2: Baca Sumber Sesuai `line_range`
 1. Baca referensi di `unit.source_citations` sesuai `line_range` dan `focus_sections`.

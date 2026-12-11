@@ -35,6 +35,28 @@ Skill ini menjalankan **Tahap 1** dari pipeline pembuatan course: mengumpulkan b
 
 ## Alur Kerja
 
+### Langkah 0: Konfirmasi Parameter Default Course (Wajib di Awal)
+Baik user memberikan file sumber lokal maupun hanya menyebutkan topik/tujuan, **tampilkan ringkasan konfigurasi default aktif** terlebih dahulu sebelum memulai pengumpulan luas atau meminta user mengetik ulang semuanya:
+
+| Parameter | Nilai Default Aktif (Otomatis dari Jenjang) | Dapat Diubah? |
+| :--- | :--- | :--- |
+| **Folder Output** | `<course_dir>` sesuai permintaan user | Ya |
+| **Jenjang & Profil Bahasa** | Mengikuti `target_level` (`SD`/`SMP`/`SMA`/`UMUM`; bahasa disesuaikan profil) | Ya |
+| **Batas Cakupan (`scope`)** | Diidentifikasi dari modul lokal atau 1 query survei awal | Ya |
+| **Porsi Ilustrasi (`illustration_pct`)** | **`SD: 75%`**, **`SMP: 50%`**, **`SMA: 35%`**, **`UMUM: 25%`** | Ya (`0–100%`) |
+| **Granularitas & Ukuran Visual** | Otomatis (`full` / `per_item_icon` tabel / `per_item_spot`), **4 tier** (`icon <=128px`, `compact <=640px`, `medium <=840px`, `wide <=1120px`) | Ya |
+| **Komposisi Unit Default** | `TIPE_TEXT` + `TIPE_SOAL` per sub-bab *(video & evaluasi bab/course sesuai kebutuhan)* | Ya |
+| **Format Bank Soal** | Auto-grading (`multiple_choice`, `multiple_select`, `statement_reasoning`), `display_count: 5`, pool `5–10+` | Ya |
+
+Tanyakan singkat: *"Apakah mau lanjut dengan konfigurasi default di atas (termasuk porsi ilustrasi **XX%**), atau ada parameter yang ingin diubah?"* — lalu inisialisasi root `sources_manifest.json`:
+```bash
+python3 <SKILL_DIR>/scripts/manage_manifest.py init \
+  --course-dir "<course_dir>" \
+  --topic "<topik>" \
+  --target-level "<jenjang>" \
+  [--illustration-pct <0..100>]
+```
+
 ### Langkah 1: Cek & Baca Data Lokal Terlebih Dahulu
 1. Pastikan `<course_dir>/sources/local` dan `<course_dir>/sources/web` tersedia.
 2. Jika user memberikan sumber lokal (atau sudah ada file di `<course_dir>/sources/local/`):
@@ -45,12 +67,8 @@ Skill ini menjalankan **Tahap 1** dari pipeline pembuatan course: mengumpulkan b
        --course-dir "<course_dir>" \
        --files <daftar_file_lokal>
      ```
-   - **Baca isi materi lokal** untuk mengidentifikasi:
-     - **Jenjang / target audiens** (SD, SMP, SMA, Mahasiswa, Umum).
-     - **Batas cakupan (`scope`)**: apa yang termasuk dan apa yang di luar cakupan.
-     - **Sub-topik yang sudah tercakup** vs **celah (*gap*)** yang perlu dilengkapi dari internet.
-3. Jika **tidak ada data lokal**:
-   - Jika jenjang/target audiens atau batas cakupan belum disebutkan user, **tanyakan singkat** terlebih dahulu (mis. *"Materi ini ditujukan untuk jenjang apa dan fokus ke cakupan mana?"*) sebelum melakukan pencarian luas.
+   - **Baca isi materi lokal** untuk mengidentifikasi **jenjang / target audiens**, **batas cakupan (`scope`)**, serta **sub-topik yang sudah tercakup** vs **celah (*gap*)** yang perlu dilengkapi dari internet.
+3. Jika **tidak ada data lokal** dan jenjang/cakupan belum disebut saat Langkah 0, klarifikasi singkat terlebih dahulu sebelum melakukan pencarian luas.
 
 ### Langkah 2: Rumuskan Topik & Sub-Topik Pencarian Terbaik
 1. Jika istilah topik user kurang presisi secara akademis/kurikulum (mis. *"Jenis makhluk hidup"*), klarifikasi atau normalisasikan ke istilah kurikulum yang tepat (mis. **Klasifikasi Makhluk Hidup — Sistem 5 Kingdom: Monera, Protista, Fungi, Plantae, Animalia**) dan catat penyesuaian ini di laporan kurasi.

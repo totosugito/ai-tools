@@ -27,17 +27,17 @@ Validator akan memeriksa:
 - Kepatuhan **standar global penulisan** & **profil jenjang (`grade_profiles.md`)**: bebas tag HTML mentah (`<table>`/`<div>`), bebas slang mekanis (*"dicoret"*, *"masuk ke perut"*), bebas sapaan klise, **wajib full URL halaman** pada referensi/sumber gambar (bukan domain utama saja), cek kesesuaian jenjang (`target_level`, panjang kalimat, jumlah visual `SD`, & `scope_boundaries.excluded`), serta tidak ada rantai persamaan `=` horizontal, nested `\begin{aligned}`, atau `\quad \text{...}` di dalam `$$...$$`.
 - Untuk `TIPE_SOAL` siap-DB (`questions_dir/pool/q*.md`): jumlah pool `>= 5` dan cocok dengan `params.exercise_count`, tipe auto-grading valid (`multiple_choice`, `multiple_select`, `statement_reasoning`, tanpa `essay`), jumlah opsi dan format `Benar`/`Salah` valid, anti-duplikat stem soal, validasi `variableFormulas` (tanpa ternary/`Math.`, tanpa placeholder tak terdefinisi, tanpa `_{{var}}`, tanpa `{{...}}` di `> **Tip:**`), tidak bocor huruf opsi di pembahasan, stimulus gambar tidak diulang di `## Pembahasan`, validasi `examples.md`, serta sinkron dengan file Markdown terkompilasi berformat berurutan (`### Soal N` → `#### Kunci Jawaban` → `#### Pembahasan: ...`).
 - Keberadaan tabel GFM/rangkuman di `TIPE_TEXT` sesuai `params`, storyboard di `TIPE_VIDEO` (`>= 2` baris beat), serta `## Referensi` beserta URL dari `source_citations`.
-- Keberadaan file gambar lokal yang ditautkan (`![alt deskriptif](images/...)` maupun `../../../images/...`), lebar minimal `>= 400 px`, **baris kosong pemisah** sebelum caption (agar teks tidak muncul di kanan gambar), serta caption informatif yang menjelaskan isi gambar + asal pembuatannya (AI, ECharts, atau `[Sumber](URL)`).
+- Keberadaan file gambar lokal yang ditautkan (`![alt deskriptif](images/...)` maupun `../../../images/...`), lebar minimal `>= 400 px` (dikecualikan untuk ikon tabel `icon_*`/`ikon_*` yang dibatasi `<= 256 px` / `<= 40 KB`), peringatan jika ukuran/dimensi melebihi batas proporsional tier, **baris kosong pemisah** sebelum caption (tidak wajib untuk ikon inline di sel tabel), serta caption informatif yang menjelaskan isi gambar + asal pembuatannya (AI, ECharts, atau `[Sumber](URL)`).
 
 Jika masih ada error atau unit `"planned"`, perbaiki unit bersangkutan menggunakan `course-04-*` terlebih dahulu.
 
 ### Langkah 2: Siapkan Gambar Cover & Ringkasan Course
-1. Periksa apakah sudah ada gambar cover di `<course_dir>/content/images/` (mis. `cover_<slug>.png`).
-   - Jika belum ada, buat gambar cover edukatif bebas watermark (mis. via subagent `image-generator` atau skill `school-illustration-2d`, atau gunakan gambar berlisensi bebas) dan simpan ke `<course_dir>/content/images/cover_<slug>.png`.
+1. Periksa `illustration_pct` di `course_plan.json` (jika `0`, lewati pembuatan cover/banner gambar) dan cek apakah sudah ada gambar cover di `<course_dir>/content/images/` (mis. `cover_<slug>.png`).
+   - Jika belum ada (dan `illustration_pct > 0`), buat gambar cover edukatif bebas watermark (mis. via subagent `image-generator` atau skill `school-illustration-2d`, atau gunakan gambar berlisensi bebas) dan simpan ke `<course_dir>/content/images/cover_<slug>.png`.
    - **Jika cover atau gambar di modul diambil dari sumber luar**, wajib sertakan link referensinya (`--cover-source "<URL>"` atau `cover_source_url` di `course_plan.json`, serta `*Sumber gambar: ...*` + entri di `## Referensi`).
 2. Siapkan ringkasan eksekutif course (`--summary`, `--summary-file`, atau `course_summary` di `course_plan.json`/`outline.json`) yang menjelaskan gambaran besar isi course dalam 1–2 paragraf ramah pembaca.
-3. **Kompresi & Optimasi Gambar untuk Web/Desktop (0 token LLM):**
-   Jalankan script optimasi untuk mengompres PNG ke palette 8-bit (`pngquant`) dan mengecilkan JPEG (`<= 1280 px`, `quality=82` progressive) di `<course_dir>/content/images/`:
+3. **Kompresi & Optimasi Gambar Berbasis Tier untuk Web/HP (0 token LLM):**
+   Jalankan script optimasi untuk mengecilkan PNG & JPEG sesuai **4 tier** kepadatan konten (`icon <= 128 px` untuk `icon_*`/`ikon_*`, `compact <= 640 px` untuk `*_simple_*`/`*_mini_*`/`*_soal_*`, `medium <= 840 px` default, `wide <= 1120 px` untuk `cover_*`/`peta_materi*` — atau override di `content/charts/image_sizes.json`) + kompresi PNG (`pngquant`) & JPEG progressive (`quality=82`, otomatis fallback ke ImageMagick/`ffmpeg` bila `Pillow` belum terpasang):
    ```bash
    python3 <SKILL_DIR>/scripts/optimize_images.py --course-dir "<course_dir>"
    ```
