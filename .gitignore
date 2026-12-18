@@ -5,4 +5,5 @@ scratch
 .venv
 Readability.js
 *.pyc
+__pycache__/
 *.egg-info

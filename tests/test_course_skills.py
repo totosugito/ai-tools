@@ -1485,6 +1485,10 @@ class CourseSkillsTestSuite(unittest.TestCase):
             errs_sqrt, _ = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
             self.assertEqual(errs_sqrt, [])
 
+    def test_19_shared_refs_in_sync(self) -> None:
+        sync_mod = load_module("sync_shared_refs", "sync_shared_refs.py")
+        self.assertEqual(sync_mod.check_sync(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
