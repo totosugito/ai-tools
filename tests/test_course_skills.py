@@ -1372,17 +1372,7 @@ class CourseSkillsTestSuite(unittest.TestCase):
         vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
         cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
 
-        # 1. Starter asset-bank/umum/icons catalog exists with valid SVG files
-        icons_dir = os.path.join(REPO_ROOT, "asset-bank", "umum", "icons")
-        index_path = os.path.join(icons_dir, "index.json")
-        self.assertTrue(os.path.exists(index_path))
-        with open(index_path, encoding="utf-8") as f:
-            catalog = json.load(f)
-        self.assertGreaterEqual(len(catalog.get("icons", [])), 6)
-        for item in catalog["icons"]:
-            self.assertTrue(os.path.exists(os.path.join(icons_dir, item["file"])), item["file"])
-
-        # 2. validate_outline relay & validation of grade_profile + illustration_pct
+        # 1. validate_outline relay & validation of grade_profile + illustration_pct
         with tempfile.TemporaryDirectory() as tmp:
             course_dir, plan = self._build_valid_mini_course(tmp)
             plan["units"][3]["status"] = "skipped"
