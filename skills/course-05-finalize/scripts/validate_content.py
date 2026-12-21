@@ -895,7 +895,12 @@ def _validate_db_pool(
             if repeated:
                 _report(f"{qlabel}: stimulus image(s) {sorted(repeated)} repeated in Pembahasan (only allowed in ## Soal)")
 
-        if re.search(r"!\[[^\]]*\]\([^)]+\)", soal) or GFM_TABLE_SEP_RE.search(soal):
+        non_icon_soal_imgs = [
+            m.group(1).strip()
+            for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)", soal)
+            if not _is_icon_image(m.group(1).strip())
+        ]
+        if non_icon_soal_imgs or GFM_TABLE_SEP_RE.search(soal):
             visual_q_count += 1
 
         _check_images_and_captions(qlabel, raw, pool_dir, errors, warnings, strict_db)
@@ -1085,7 +1090,11 @@ def validate_content(
             min_vis = params.get("min_visuals")
             eff_min_vis = min_vis if isinstance(min_vis, int) else (exp_text_vis if exp_text_vis > 0 else None)
             if eff_min_vis is not None and eff_min_vis > 0:
-                vis_cnt = len(re.findall(r"!\[[^\]]*\]\([^)]+\)", txt))
+                vis_cnt = sum(
+                    1
+                    for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)", txt)
+                    if not _is_icon_image(m.group(1).strip())
+                )
                 if vis_cnt < eff_min_vis:
                     warnings.append(
                         f"{uid}: has {vis_cnt} visual(s), below expected minimum={eff_min_vis}"

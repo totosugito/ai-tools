@@ -1489,6 +1489,50 @@ class CourseSkillsTestSuite(unittest.TestCase):
         sync_mod = load_module("sync_shared_refs", "sync_shared_refs.py")
         self.assertEqual(sync_mod.check_sync(), 0)
 
+    def test_20_mathjs_sync_and_icon_exclusion(self) -> None:
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+        bi = load_module("build_index", "course-05-finalize/scripts/build_index.py")
+
+        # compile_soal_md must support gcd, min, max, exp matching validate_content
+        env = {"a": 12, "b": 18}
+        self.assertEqual(cs.safe_eval_math("gcd(a, b)", env), 6)
+        self.assertEqual(cs.safe_eval_math("min(a, b)", env), 12)
+        self.assertEqual(cs.safe_eval_math("max(a, b)", env), 18)
+        self.assertEqual(cs.safe_eval_math("round(exp(0))", env), 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            plan["units"][0]["params"]["min_visuals"] = 1
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            # Replace main diagram in TIPE_TEXT with ONLY an inline 48px table icon
+            icon_p = os.path.join(course_dir, "content", "images", "icon_a.png")
+            write_bytes(icon_p, make_png(48, 48))
+            t_path = os.path.join(course_dir, "content", "01_01_TEXT_sel.md")
+            with open(t_path, encoding="utf-8") as f:
+                t_txt = f.read()
+            t_only_icon = re.sub(r"!\[[^\]]*\]\([^)]+\)\n+(?:\*Gambar:[^\n]*\n+)?", "", t_txt)
+            t_only_icon = t_only_icon.replace(
+                "## Rangkuman",
+                "| Subbab | Fokus |\n| :---: | :--- |\n| ![Ikon A](images/icon_a.png) **A** | Sel |\n\n## Rangkuman",
+            )
+            write_text(t_path, t_only_icon)
+
+            # Inline 48px icon must NOT satisfy min_visuals=1
+            errs, warns = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs, [])
+            self.assertTrue(any("has 0 visual(s), below expected minimum=1" in w for w in warns), warns)
+
+            # build_index must NOT count 48px table icons as main illustrations in COURSE_REPORT.md
+            bi.build_index(course_dir)
+            with open(os.path.join(course_dir, "COURSE_REPORT.md"), encoding="utf-8") as f:
+                report = f.read()
+            # Bab 1 still has only 2 real illustrations (diagram_sel.png + contoh_gb.png in soal), NOT icon_a.png (which would make 3)
+            self.assertIn("| Bab 1: Konsep Dasar | 50% | 30% | 20% | 0% | 50% | 50% | 2 |", report)
+
 
 if __name__ == "__main__":
     unittest.main()

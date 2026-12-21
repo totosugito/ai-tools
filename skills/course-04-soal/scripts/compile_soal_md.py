@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compile DB-ready pool/q*.md question files into a human-friendly TIPE_SOAL Markdown module.
 
-Keeps `<questions_dir>/pool/q*.md` untouched as the single source of truth compatible
-with `exam-solution-generator` and `exam-blocknote-converter`, while rendering a clean,
+Keeps `<questions_dir>/pool/q*.md` untouched as the single source of truth for
+structured auto-grading question banks, while rendering a clean,
 non-spoiler study module at `<course_dir>/<unit.output_path>`.
 """
 
@@ -48,7 +48,11 @@ _SAFE_FUNCS = {
     "abs": abs,
     "log": math.log,
     "log10": math.log10,
+    "exp": math.exp,
     "pow": pow,
+    "min": min,
+    "max": max,
+    "gcd": math.gcd,
     "sin": math.sin,
     "cos": math.cos,
     "tan": math.tan,
@@ -88,6 +92,13 @@ def safe_eval_math(expr: str, env: dict) -> float | int | str:
             return _BIN_OPS[type(node.op)](_eval(node.left), _eval(node.right))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _SAFE_FUNCS:
             args = [_eval(a) for a in node.args]
+            if node.func.id == "gcd":
+                int_args: list[int] = []
+                for a in args:
+                    if abs(a - round(a)) > 1e-9:
+                        raise ValueError("gcd requires integer arguments")
+                    int_args.append(int(round(a)))
+                return _SAFE_FUNCS["gcd"](*int_args)
             return _SAFE_FUNCS[node.func.id](*args)
         raise ValueError(f"Unsupported AST node: {type(node).__name__}")
 

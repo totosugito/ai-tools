@@ -28,7 +28,7 @@ Jika masih ada error atau unit `"planned"`, perbaiki unit bersangkutan menggunak
 
 ### Langkah 2: Siapkan Gambar Cover & Ringkasan Course
 1. Periksa `illustration_pct` di `course_plan.json` (jika `0`, lewati pembuatan cover/banner gambar) dan cek apakah sudah ada gambar cover di `<course_dir>/content/images/` (mis. `cover_<slug>.png`).
-   - Jika belum ada (dan `illustration_pct > 0`), buat gambar cover edukatif bebas watermark (mis. via subagent `image-generator` atau skill `school-illustration-2d`, atau gunakan gambar berlisensi bebas) dan simpan ke `<course_dir>/content/images/cover_<slug>.png`.
+   - Jika belum ada (dan `illustration_pct > 0`), buat gambar cover edukatif bebas watermark (mis. via skill `school-illustrator` / subagent `image-generator`, atau gunakan gambar berlisensi bebas) dan simpan ke `<course_dir>/content/images/cover_<slug>.png`.
    - **Jika cover atau gambar di modul diambil dari sumber luar**, wajib sertakan link referensinya (`--cover-source "<URL>"` atau `cover_source_url` di `course_plan.json`, serta `*Sumber gambar: ...*` + entri di `## Referensi`).
 2. Siapkan ringkasan eksekutif course (`--summary`, `--summary-file`, atau `course_summary` di `course_plan.json`/`outline.json`) yang menjelaskan gambaran besar isi course dalam 1–2 paragraf ramah pembaca.
 3. **Kompresi & Optimasi Gambar Berbasis Tier untuk Web/HP (0 token LLM):**
@@ -56,11 +56,3 @@ Script ini akan menghasilkan dua berkas terpisah agar tampilan pelajar tetap ber
    - `grade_profile`, komposisi modul (`TIPE_*`), dan **Batas Cakupan (`scope_boundaries`)**
    - **Ringkasan Sumber Materi & Aset Visual** (tabel persentase Lokal vs Ref. Web vs AI untuk materi & gambar per bab serta total course)
    - Status tiap unit & daftar lengkap `## Referensi`.
-
-### Langkah 4 (Opsional): Export & Validasi BlockNote JSON untuk DB
-Jika skill eksternal `exam-blocknote-converter` terpasang dan soal akan langsung diimpor ke database LMS, konversi dan validasi seluruh subfolder `pool/` pada `<course_dir>/content/soal/`:
-```bash
-python3 <EXAM_BLOCKNOTE_DIR>/scripts/build_blocknote_json.py --input "<course_dir>/content/soal"
-python3 <EXAM_BLOCKNOTE_DIR>/scripts/validate_questions.py --input "<course_dir>/content/soal"
-```
-*(Jika `exam-blocknote-converter` tidak terpasang, cukup pastikan Langkah 1 `--strict-db` lolos 0 error sehingga seluruh `pool/q*.md` sudah siap dikonversi kapan saja.)*

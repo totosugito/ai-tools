@@ -1,6 +1,6 @@
 # Spesifikasi Soal DB-Ready (`TIPE_SOAL` / `solution-format-spec`)
 
-Spesifikasi ini menyamakan format penyimpanan bank soal `TIPE_SOAL` di `<course_dir>/<questions_dir>/pool/qNN.md` dengan kontrak `exam-solution-generator` → `exam-blocknote-converter` agar dapat langsung disimpan ke database tanpa konversi ulang.
+Spesifikasi ini menstandarkan format penyimpanan bank soal `TIPE_SOAL` di `<course_dir>/<questions_dir>/pool/qNN.md` dalam format Markdown terstruktur agar konsisten, mudah dikompilasi ke modul siswa, dan siap diolah lebih lanjut ke database di tahap berikutnya.
 
 ---
 
@@ -47,7 +47,7 @@ variableFormulas: null         # null untuk soal konseptual; objek {variables, s
 
 1. **`## Soal`**
    - Teks soal (dengan placeholder `{{...}}` jika berparameter).
-   - **Gambar stimulus** (grafik ECharts, diagram `school-illustration-2d`, ilustrasi, foto ber-atribusi) diletakkan **di dalam `## Soal`** sesuai posisi relatif terhadap pertanyaan. Tautkan relatif terhadap file `pool/qNN.md` (mis. `![Deskripsi grafik gerak lurus](../../../images/grafik_glbb.png)` dari `content/soal/<bab>_<subbab>/pool/`), sertai caption informatif (`*Gambar: <deskripsi isi>.*` untuk grafik ECharts, atau tambah `(Diagram 2D internal; ilustrasi dasar dibuat dengan AI)` / `(Ilustrasi dibuat dengan AI)` / `(Sumber: [Nama](URL))` bila relevan), dan untuk soal identifikasi bagian gunakan `school-illustration-2d` mode `annotated-callout` (`quiz_mode: true`) dengan titik + garis 2 segmen + nomor warna `1, 2, 3...`. **Jangan mengulang gambar stimulus soal di `## Pembahasan`.**
+   - **Gambar stimulus** (grafik ECharts, diagram `school-illustrator`, ilustrasi, foto ber-atribusi) diletakkan **di dalam `## Soal`** sesuai posisi relatif terhadap pertanyaan. Tautkan relatif terhadap file `pool/qNN.md` (mis. `![Deskripsi grafik gerak lurus](../../../images/grafik_glbb.png)` dari `content/soal/<bab>_<subbab>/pool/`), sertai caption informatif (`*Gambar: <deskripsi isi>.*` untuk grafik ECharts, atau tambah `(Diagram 2D internal; ilustrasi dasar dibuat dengan AI)` / `(Ilustrasi dibuat dengan AI)` / `(Sumber: [Nama](URL))` bila relevan), dan untuk soal identifikasi bagian gunakan `school-illustrator` mode `annotated-callout` (`quiz_mode: true`) dengan titik + garis 2 segmen + nomor warna `1, 2, 3...`. **Jangan mengulang gambar stimulus soal di `## Pembahasan`.**
 2. **`## Alasan`** *(khusus `type: statement_reasoning`)*
    - Berisi kalimat alasan (`SEBAB ...`) yang dinilai hubungannya dengan pernyataan pada `## Soal`.
 3. **`## Opsi`**

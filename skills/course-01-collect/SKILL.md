@@ -8,7 +8,11 @@ description: Kumpulkan & kurasi sumber lokal/web ke folder course (Langkah 0 def
 Menjalankan **Tahap 1**: menginisialisasi parameter default course, mengumpulkan bahan lokal/web ke `<course_dir>`, dan menghentikan alur untuk kurasi user sebelum outline disusun.
 
 ## Input & Kebijakan Sumber
-- **Input:** topik course, lokasi `<course_dir>`, dan *(opsional)* file/folder sumber lokal.
+- **Base Direktori Data Default:** `/media/toto/backup/Build/ai-result`
+  - **Input Lokal Default:** `/media/toto/backup/Build/ai-result/input/` *(sumber mentah PDF/DOCX/MD bila user tidak menunjuk path lain)*.
+  - **Output Course (`<course_dir>`) Default:** `/media/toto/backup/Build/ai-result/courses/<slug_course>/`.
+  - **Asset Bank Global Default:** `/media/toto/backup/Build/ai-result/asset-bank/`.
+- **Input:** topik course, lokasi `<course_dir>` *(default di bawah `/media/toto/backup/Build/ai-result/courses/<slug_course>/`)*, dan *(opsional)* file/folder sumber lokal *(default dicek dari `/media/toto/backup/Build/ai-result/input/` bila ada)*.
 - **Text-Only & Full URL:** untuk sumber web, **hanya ekstrak artikel `text/html` → Markdown** (jangan unduh PDF/PPT/DOCX/video/audio atau platform slide/video). Setiap URL sumber & atribusi gambar **wajib full URL halaman spesifik** (bukan domain utama saja).
 
 ## Struktur Output `<course_dir>`
@@ -23,7 +27,9 @@ Baik ada bahan lokal maupun tidak, **tampilkan ringkasan default aktif** terlebi
 
 | Parameter | Nilai Default Aktif | Dapat Diubah? |
 | :--- | :--- | :--- |
-| **Folder Output** | `<course_dir>` sesuai permintaan user | Ya |
+| **Folder Input Lokal** | `/media/toto/backup/Build/ai-result/input/` *(bila ada bahan lokal)* | Ya |
+| **Folder Output (`<course_dir>`)** | `/media/toto/backup/Build/ai-result/courses/<slug_course>/` | Ya |
+| **Asset Bank Global** | `/media/toto/backup/Build/ai-result/asset-bank/` | Ya |
 | **Jenjang & Cakupan** | Sesuai `target_level` (`SD`/`SMP`/`SMA`/`UMUM`) & `scope` bahan lokal/survei | Ya |
 | **Porsi Ilustrasi (`illustration_pct`)** | **`SD: 75%`**, **`SMP: 50%`**, **`SMA: 35%`**, **`UMUM: 25%`** | Ya (`0–100%`) |
 | **Granularitas & Ukuran Visual** | Otomatis (`full` / `per_item_icon` inline tabel / `per_item_spot`), **4 tier** (`<=48px`–`1120px`) | Ya |

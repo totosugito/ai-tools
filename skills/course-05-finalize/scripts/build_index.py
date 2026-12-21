@@ -90,6 +90,11 @@ def _round_pct_triplet(a: float, b: float, c: float) -> tuple[int, int, int]:
     return floors[0], floors[1], floors[2]
 
 
+def _is_icon_image(img_ref: str) -> bool:
+    fname = os.path.basename(img_ref.split("?")[0]).lower()
+    return fname.startswith(("icon_", "ikon_")) or "_icon_" in fname or "_ikon_" in fname
+
+
 def _classify_image_origin(img_ref: str, caption: str) -> str:
     cap_l = (caption or "").lower()
     if "sumber:" in cap_l and ("http" in cap_l or "[" in caption):
@@ -114,6 +119,8 @@ def _extract_unit_images(course_dir: str, output_path: str) -> list[tuple[str, s
     for idx, line in enumerate(lines):
         for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)", line):
             img_ref = m.group(1).strip()
+            if _is_icon_image(img_ref):
+                continue
             if img_ref.startswith(("http://", "https://")):
                 norm_key = img_ref
             else:
@@ -454,11 +461,11 @@ def build_index(
         report_lines.append("")
         if used_est:
             report_lines.append(
-                "*Catatan: Sebagian unit belum mencatat `provenance` eksplisit sehingga persentase materi diestimasi dari proporsi `source_files`; komposisi gambar dihitung otomatis dari caption dan file aset (termasuk gambar cover dan peta materi pada Total Course).*"
+                "*Catatan: Sebagian unit belum mencatat `provenance` eksplisit sehingga persentase materi diestimasi dari proporsi `source_files`; komposisi gambar dihitung otomatis dari ilustrasi utama (di luar ikon kecil 48px inline tabel, termasuk gambar cover dan peta materi pada Total Course).*"
             )
         else:
             report_lines.append(
-                "*Catatan: Komposisi materi berasal dari metadata `provenance` tiap unit; komposisi gambar dihitung otomatis dari caption dan file aset (termasuk gambar cover dan peta materi pada Total Course).*"
+                "*Catatan: Komposisi materi berasal dari metadata `provenance` tiap unit; komposisi gambar dihitung otomatis dari ilustrasi utama (di luar ikon kecil 48px inline tabel, termasuk gambar cover dan peta materi pada Total Course).*"
             )
         report_lines.append("")
 
