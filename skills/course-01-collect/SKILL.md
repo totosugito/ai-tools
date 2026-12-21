@@ -32,13 +32,18 @@ Baik ada bahan lokal maupun tidak, **tampilkan ringkasan default aktif** terlebi
 | **Asset Bank Global** | `/media/toto/backup/Build/ai-result/asset-bank/` | Ya |
 | **Jenjang & Cakupan** | Sesuai `target_level` (`SD`/`SMP`/`SMA`/`UMUM`) & `scope` bahan lokal/survei | Ya |
 | **Porsi Ilustrasi (`illustration_pct`)** | **`SD: 75%`**, **`SMP: 50%`**, **`SMA: 35%`**, **`UMUM: 25%`** | Ya (`0–100%`) |
-| **Granularitas & Ukuran Visual** | Otomatis (`full` / `per_item_icon` inline tabel / `per_item_spot`), **4 tier** (`<=48px`–`1120px`) | Ya |
+| **Tema & Backend Ilustrasi (`theme.json`)** | Disimpan 1 kali di `<course_dir>/content/charts/theme.json`: format **`png` + `pngquant`**, `sprite_backend`: **`auto`** (`comfyui-qwen` lokal jika tersedia, atau `external` / `none`) | Ya (`comfyui-qwen` / `external` / `none`) |
+| **Granularitas & Ukuran Visual** | Otomatis (`full` / `per_item_icon` inline tabel / `per_item_spot`), **4 tier** dari `theme.json` (`<=48px`–`1120px`) | Ya |
 | **Komposisi Unit & Format Soal** | `TIPE_TEXT` + `TIPE_SOAL` per sub-bab *(video opsional)*; bank soal auto-grading (`5` tampil, pool `5–10+`) | Ya |
 
-Tanyakan singkat konfirmasi user, lalu inisialisasi manifest secara deterministik:
+Tanyakan singkat konfirmasi user, lalu inisialisasi manifest (dan kontrak visual `theme.json` bila `illustration_pct > 0`) secara deterministik:
 ```bash
 python3 <SKILL_DIR>/scripts/manage_manifest.py init \
   --course-dir "<course_dir>" --topic "<topik>" --target-level "<jenjang>" [--illustration-pct <0..100>]
+
+# Inisialisasi 1 kontrak visual course (tidak diduplikasi ke manifest/outline/plan):
+python3 ~/.claude/skills/school-illustrator/scripts/init_theme.py \
+  --course-dir "<course_dir>" --grade-profile "<SD|SMP|SMA|UMUM>" --sprite-backend "<auto|comfyui-qwen|external|none>"
 ```
 
 ### Langkah 1: Cek & Baca Data Lokal Terlebih Dahulu

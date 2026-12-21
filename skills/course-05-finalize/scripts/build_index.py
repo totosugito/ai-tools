@@ -380,6 +380,21 @@ def build_index(
         f"- **Target Ilustrasi (`illustration_pct`):** {eff_ill}%",
     ]
 
+    theme_path = os.path.join(course_dir, "content", "charts", "theme.json")
+    if os.path.exists(theme_path):
+        try:
+            theme_cfg = load_json(theme_path)
+            vs = theme_cfg.get("visual_standard", {}) if isinstance(theme_cfg, dict) else {}
+            base_t = theme_cfg.get("base_theme") or theme_cfg.get("name") or "-"
+            fmt = vs.get("format", "png")
+            opt = vs.get("optimizer", "pngquant")
+            backend = vs.get("sprite_backend", "-")
+            report_lines.append(
+                f"- **Standar Visual (`theme.json`):** tema `{base_t}`, format `{fmt}` (`{opt}`), backend ilustrasi AI `{backend}`"
+            )
+        except Exception:
+            pass
+
     counts: dict[str, int] = {}
     for u in units:
         if u.get("status") != "skipped":

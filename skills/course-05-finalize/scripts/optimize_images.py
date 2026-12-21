@@ -24,7 +24,30 @@ DEFAULT_TIER_WIDTHS = {
 WIDE_PREFIXES = ("cover", "peta_materi", "roadmap")
 ICON_PREFIXES = ("icon_", "ikon_")
 ICON_MARKERS = ("_icon_", "_ikon_")
+COMPACT_PREFIXES = ("soal_", "mini_", "simple_")
 COMPACT_MARKERS = ("_simple_", "_mini_", "_soal_", "_compact_")
+
+
+def load_theme_tier_widths(course_dir: str | None = None, theme_file: str | None = None) -> dict[str, int]:
+    """Read dynamic tier widths from <course_dir>/content/charts/theme.json (visual_standard.tiers)."""
+    widths = dict(DEFAULT_TIER_WIDTHS)
+    path = theme_file or (os.path.join(course_dir, "content", "charts", "theme.json") if course_dir else None)
+    if not path or not os.path.exists(path):
+        return widths
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        tiers = data.get("visual_standard", {}).get("tiers", {}) if isinstance(data, dict) else {}
+        if isinstance(tiers, dict):
+            for k in ("icon", "compact", "medium", "wide"):
+                cfg = tiers.get(k)
+                if isinstance(cfg, dict) and isinstance(cfg.get("width"), int) and cfg["width"] > 0:
+                    widths[k] = cfg["width"]
+                elif isinstance(cfg, int) and cfg > 0:
+                    widths[k] = cfg
+    except Exception:
+        pass
+    return widths
 
 
 def _get_image_width(path: str) -> int | None:
@@ -111,7 +134,7 @@ def resolve_image_tier(
         return "icon", icon_w
     if lower.startswith(WIDE_PREFIXES) or "_wide_" in lower:
         return "wide", wide_w
-    if any(m in lower for m in COMPACT_MARKERS):
+    if lower.startswith(COMPACT_PREFIXES) or any(m in lower for m in COMPACT_MARKERS):
         return "compact", compact_w
     return "medium", medium_w
 
@@ -280,11 +303,12 @@ def main() -> int:
     parser.add_argument("--course-dir", required=True, help="Course directory containing content/images/")
     parser.add_argument("--png-colors", type=int, default=256, help="Max palette colors for PNG (default 256)")
     parser.add_argument("--chart-colors", type=int, default=32, help="Max palette colors for *_chart_*.png (default 32)")
-    parser.add_argument("--icon-width", type=int, default=DEFAULT_TIER_WIDTHS["icon"], help="Max width for per-item table icons (default 48, max 128)")
-    parser.add_argument("--compact-width", type=int, default=DEFAULT_TIER_WIDTHS["compact"], help="Max width for compact/simple visuals (default 640)")
-    parser.add_argument("--medium-width", type=int, default=DEFAULT_TIER_WIDTHS["medium"], help="Max width for standard content diagrams (default 840)")
-    parser.add_argument("--wide-width", type=int, default=DEFAULT_TIER_WIDTHS["wide"], help="Max width for cover/roadmap wide visuals (default 1120)")
+    parser.add_argument("--icon-width", type=int, default=None, help="Max width for per-item table icons (default from theme.json or 48)")
+    parser.add_argument("--compact-width", type=int, default=None, help="Max width for compact/simple visuals (default from theme.json or 640)")
+    parser.add_argument("--medium-width", type=int, default=None, help="Max width for standard content diagrams (default from theme.json or 840)")
+    parser.add_argument("--wide-width", type=int, default=None, help="Max width for cover/roadmap wide visuals (default from theme.json or 1120)")
     parser.add_argument("--max-width", type=int, default=None, help="Optional single max width overriding all tiers")
+    parser.add_argument("--theme-file", default=None, help="Optional path to course theme.json (visual_standard.tiers)")
     parser.add_argument("--sizes-file", default=None, help="Optional path to image_sizes.json overrides")
     parser.add_argument("--jpg-quality", type=int, default=82, help="JPEG quality 1-95 (default 82)")
     parser.add_argument("--dry-run", action="store_true", help="Report file sizes without modifying files")
@@ -294,6 +318,12 @@ def main() -> int:
     if not os.path.isdir(img_dir):
         print(f"No images directory at {img_dir}")
         return 0
+
+    theme_widths = load_theme_tier_widths(args.course_dir, theme_file=args.theme_file)
+    icon_w = args.icon_width if args.icon_width is not None else theme_widths["icon"]
+    compact_w = args.compact_width if args.compact_width is not None else theme_widths["compact"]
+    medium_w = args.medium_width if args.medium_width is not None else theme_widths["medium"]
+    wide_w = args.wide_width if args.wide_width is not None else theme_widths["wide"]
 
     overrides = load_size_overrides(args.course_dir, sizes_file=args.sizes_file)
     files = sorted(glob.glob(os.path.join(img_dir, "*")))
@@ -310,10 +340,10 @@ def main() -> int:
         tier, max_w = resolve_image_tier(
             name,
             overrides=overrides,
-            icon_w=args.icon_width,
-            compact_w=args.compact_width,
-            medium_w=args.medium_width,
-            wide_w=args.wide_width,
+            icon_w=icon_w,
+            compact_w=compact_w,
+            medium_w=medium_w,
+            wide_w=wide_w,
             global_max_width=args.max_width,
         )
         w_before = _get_image_width(fpath)
