@@ -1732,6 +1732,121 @@ class CourseSkillsTestSuite(unittest.TestCase):
         self.assertEqual(errs, [])
         self.assertTrue(any("lack dot thousands separator" in w for w in warns), warns)
 
+    def test_25_export_html_course(self) -> None:
+        bh = load_module("build_html_course", "course-export-html/scripts/build_html_course.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir = os.path.join(tmp, "sample-course")
+            out_html = os.path.join(tmp, "exported-html")
+            write_json(
+                os.path.join(course_dir, "outline.json"),
+                {
+                    "learning_objectives": ["Memahami operasi $a + b$ dengan benar."],
+                    "chapters": [
+                        {
+                            "chapter_id": "ch_01",
+                            "order": 1,
+                            "title": "Konsep Dasar",
+                            "summary": "Ringkasan bab pertama.",
+                            "sub_chapters": [
+                                {"sub_chapter_id": "ch_01_sub_01", "order": 1, "title": "Bilangan Positif & Negatif"}
+                            ],
+                        }
+                    ],
+                },
+            )
+            write_json(
+                os.path.join(course_dir, "course_plan.json"),
+                {
+                    "course_id": "test-export",
+                    "course_title": "Matematika Uji Ekspor HTML",
+                    "target_level": "SMP Kelas 7",
+                    "course_summary": "Deskripsi singkat course.",
+                    "scope_boundaries": {"included": ["Bilangan bulat"], "excluded": ["Matriks"]},
+                    "units": [
+                        {
+                            "unit_id": "u_01_01_01",
+                            "chapter_id": "ch_01",
+                            "sub_chapter_id": "ch_01_sub_01",
+                            "order": 1,
+                            "type": "TIPE_TEXT",
+                            "title": "Konsep Dasar Bilangan",
+                            "output_path": "content/01_01_TEXT_konsep.md",
+                            "status": "done",
+                        },
+                        {
+                            "unit_id": "u_01_01_02",
+                            "chapter_id": "ch_01",
+                            "sub_chapter_id": "ch_01_sub_01",
+                            "order": 2,
+                            "type": "TIPE_SOAL",
+                            "title": "Latihan Konsep Dasar",
+                            "questions_dir": "content/soal/01_01",
+                            "params": {"display_count": 2},
+                            "output_path": "content/01_01_SOAL_konsep.md",
+                            "status": "done",
+                        },
+                    ],
+                },
+            )
+            write_bytes(os.path.join(course_dir, "content", "images", "cover.png"), make_png(400, 240))
+            write_bytes(os.path.join(course_dir, "content", "images", "diagram.png"), make_png(320, 180))
+            write_text(
+                os.path.join(course_dir, "content", "01_01_TEXT_konsep.md"),
+                "# Konsep Dasar\n\n**Tujuan Belajar:**\n1. Memahami angka.\n\n## Contoh Penerapan\n\nSuhu $0<x<5$ dan harga Rp50000.\n\n![Diagram](images/diagram.png)\n\n*Gambar: Diagram uji.*\n\n> **Info:** Catatan penting.\n\n## Rangkuman\n\n- Poin kunci.\n\n## Referensi\n\n- Sumber A\n",
+            )
+            write_text(
+                os.path.join(course_dir, "content", "soal", "01_01", "examples.md"),
+                "### Contoh 1: Uji\n\nHitung $2 + 3 = 5$.\n",
+            )
+            write_text(
+                os.path.join(course_dir, "content", "soal", "01_01", "pool", "q01.md"),
+                "---\nid: q01\ntype: multiple_choice\ndifficulty: easy\nvariableFormulas:\n  variables:\n    - {a: 2, b: 3}\n    - {a: 4, b: 5}\n  solutions:\n    c: \"a + b\"\n---\n\n## Soal\n\nHitung ${{a}} + {{b}}$ dan saldo Rp{{c}}000!\n\n## Opsi\n\n- [x] ${{c}}$\n- [ ] $99$\n\n## Pembahasan: Cara Konseptual\n\nHasilnya ${{c}}$.\n",
+            )
+            write_text(
+                os.path.join(course_dir, "content", "01_01_SOAL_konsep.md"),
+                "# Latihan Konsep Dasar\n",
+            )
+
+            dest = bh.export_html_course(course_dir, out_dir=out_html, bundle_katex=False)
+            self.assertTrue((dest / "index.html").exists())
+            self.assertTrue((dest / "course.html").exists())
+            self.assertTrue((dest / "report.html").exists())
+            self.assertTrue((dest / "assets" / "styles.css").exists())
+            # Default mode links straight to source images without duplicating files
+            self.assertFalse((dest / "assets" / "images").exists())
+
+            index_html = (dest / "index.html").read_text(encoding="utf-8")
+            self.assertIn("Matematika Uji Ekspor HTML", index_html)
+            self.assertIn("course.html", index_html)
+            self.assertIn("sample-course/content/images/cover.png", index_html)
+
+            course_html = (dest / "course.html").read_text(encoding="utf-8")
+            self.assertIn("units/u_01_01_01.html", course_html)
+
+            text_html = (dest / "units" / "u_01_01_01.html").read_text(encoding="utf-8")
+            self.assertIn("$0&lt;x&lt;5$", text_html)
+            self.assertIn("Rp50.000", text_html)
+            self.assertIn("sample-course/content/images/diagram.png", text_html)
+            self.assertIn("<figcaption", text_html)
+            self.assertIn("tujuan-card", text_html)
+            self.assertIn("contoh-card", text_html)
+            self.assertIn("rangkuman-card", text_html)
+            self.assertIn("referensi-card", text_html)
+            self.assertIn("callout-card", text_html)
+
+            soal_html = (dest / "units" / "u_01_01_02.html").read_text(encoding="utf-8")
+            self.assertIn('"id": "q01"', soal_html)
+            self.assertIn("{{a}} + {{b}}", soal_html)
+            self.assertIn("PLACEHOLDER_RE", soal_html)
+            self.assertIn("Acak Variasi Angka", soal_html)
+
+            # Optional bundle_images=True creates standalone image copies
+            dest_bundle = bh.export_html_course(
+                course_dir, out_dir=os.path.join(tmp, "exported-bundled"), bundle_katex=False, bundle_images=True
+            )
+            self.assertTrue((dest_bundle / "assets" / "images" / "cover.png").exists())
+            self.assertIn("../assets/images/diagram.png", (dest_bundle / "units" / "u_01_01_01.html").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

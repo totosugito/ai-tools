@@ -65,6 +65,11 @@ Pipeline ini fokus menghasilkan output **Markdown siap baca + storyboard video**
 - **Fallback stdlib:** `manage_manifest.py`, `validate_outline.py`, `validate_plan.py`, `unit_helper.py`, `compile_soal_md.py`, `validate_content.py`, `build_index.py`, dan parser HTML/JPEG/PNG/YAML bawaannya tetap berjalan menggunakan Python 3.10+ stdlib saja.
 - **CLI opsional untuk optimasi gambar:** `pngquant` (kompresi PNG 8-bit) serta ImageMagick (`magick`/`convert`) atau `ffmpeg` sebagai fallback resize PNG/JPEG di `optimize_images.py` saat `Pillow` belum terpasang.
 - **Granularitas visual (`full` / `per_item_icon` / `per_item_spot`) & 4 tier ukuran gambar:** `icon` (`48 px` default, maks `128 px`), `compact` (`640 px`), `medium` (`840 px`), `wide` (`1120 px`) — dapat di-override per berkas lewat `<course_dir>/content/charts/image_sizes.json`.
+- **Ekspor HTML Statis Opsional (`course-export-html` — manual, terpisah dari pipeline otomatis `01`–`05`):**
+  Jalankan secara manual setelah course Markdown selesai untuk menghasilkan folder web statis bergaya Coursera (Tailwind CSS, KaTeX, pelacakan progres, dan kuis interaktif):
+  ```bash
+  python3 skills/course-export-html/scripts/build_html_course.py --course-dir "<course_dir>"
+  ```
 - **Menjalankan Automated Tests:**
   ```bash
   python3 -m unittest discover -s tests -v
