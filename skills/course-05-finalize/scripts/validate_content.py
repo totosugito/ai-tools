@@ -241,11 +241,20 @@ def _get_image_width(path: str) -> int | None:
 
     try:
         with open(path, "rb") as f:
-            head = f.read(24)
+            head = f.read(30)
             if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) >= 24:
                 return struct.unpack(">I", head[16:20])[0]
             if head[:6] in (b"GIF87a", b"GIF89a") and len(head) >= 10:
                 return struct.unpack("<H", head[6:8])[0]
+            if head[:4] == b"RIFF" and head[8:12] == b"WEBP" and len(head) >= 25:
+                chunk = head[12:16]
+                if chunk == b"VP8X" and len(head) >= 27:
+                    return int.from_bytes(head[24:27], "little") + 1
+                if chunk == b"VP8L" and head[20] == 0x2F:
+                    b0 = struct.unpack("<I", head[21:25])[0]
+                    return (b0 & 0x3FFF) + 1
+                if chunk == b"VP8 " and len(head) >= 28 and head[23:26] == b"\x9d\x01\x2a":
+                    return struct.unpack("<H", head[26:28])[0] & 0x3FFF
             if head[:2] == b"\xff\xd8":
                 f.seek(2)
                 while True:
@@ -409,6 +418,13 @@ def _check_global_prose_rules(
             )
         elif not rest:
             warnings.append(f"{label}: BlockNote callout '**{prefix}:**' has empty content on the prefix line")
+
+    txt_no_ph = re.sub(r"\{\{[^}]+\}\}", "", txt)
+    bad_rp = re.findall(r"(?:\\text\{Rp\}|\bRp)\s*-?\d{4,}(?!\.\d)\b", txt_no_ph)
+    if bad_rp:
+        warnings.append(
+            f"{label}: currency amount(s) {sorted(set(bad_rp))[:3]} lack dot thousands separator (e.g. Rp1.000.000)"
+        )
 
 
 def _is_icon_image(img_ref: str) -> bool:
@@ -1148,7 +1164,7 @@ def validate_content(
     if os.path.isdir(img_dir) and not os.path.exists(theme_path):
         non_cover = [
             f for f in os.listdir(img_dir)
-            if f.lower().endswith((".png", ".jpg", ".jpeg")) and not f.lower().startswith("cover")
+            if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and not f.lower().startswith("cover")
         ]
         if non_cover:
             warnings.append(

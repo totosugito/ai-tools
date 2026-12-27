@@ -294,9 +294,28 @@ def build_sample_env(meta: dict) -> tuple[dict, int]:
     return env, len(var_sets)
 
 
+def _format_thousands_dot(num_str: str) -> str:
+    """Format an unsigned integer string with Indonesian dot thousands separators."""
+    return f"{int(num_str):,}".replace(",", ".")
+
+
+def format_currency_rp(text: str) -> str:
+    """Format Rp / \\text{Rp} followed by >=4 bare digits with dot thousands separators."""
+    def _rep(m: re.Match) -> str:
+        prefix, sign, digits = m.group(1), m.group(2), m.group(3)
+        formatted = _format_thousands_dot(digits)
+        return f"{sign}{prefix}{formatted}" if sign else f"{prefix}{formatted}"
+
+    return re.sub(
+        r"(\\text\{Rp\}|\bRp)\s*(-?)(?<!\.)(\d{4,})(?!\.\d)\b",
+        _rep,
+        text,
+    )
+
+
 def render_placeholders(text: str, env: dict) -> str:
     if not env:
-        return text
+        return format_currency_rp(text)
 
     def _sub(m: re.Match) -> str:
         name = m.group(1).strip()
@@ -307,7 +326,7 @@ def render_placeholders(text: str, env: dict) -> str:
     # Collapse LaTeX extra braces _{{{x}}} -> _{3} cleanly when replaced
     rendered = re.sub(r"\{\{\{([a-zA-Z0-9_]+)\}\}\}", lambda m: "{" + _sub(m) + "}", text)
     rendered = re.sub(r"\{\{([a-zA-Z0-9_]+)\}\}", _sub, rendered)
-    return rendered
+    return format_currency_rp(rendered)
 
 
 def rewrite_image_paths(text: str, pool_dir: str, out_dir: str) -> str:

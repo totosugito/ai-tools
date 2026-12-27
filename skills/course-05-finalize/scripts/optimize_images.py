@@ -62,11 +62,20 @@ def _get_image_width(path: str) -> int | None:
 
     try:
         with open(path, "rb") as f:
-            head = f.read(24)
+            head = f.read(30)
             if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) >= 24:
                 return struct.unpack(">I", head[16:20])[0]
             if head[:6] in (b"GIF87a", b"GIF89a") and len(head) >= 10:
                 return struct.unpack("<H", head[6:8])[0]
+            if head[:4] == b"RIFF" and head[8:12] == b"WEBP" and len(head) >= 25:
+                chunk = head[12:16]
+                if chunk == b"VP8X" and len(head) >= 27:
+                    return int.from_bytes(head[24:27], "little") + 1
+                if chunk == b"VP8L" and head[20] == 0x2F:
+                    b0 = struct.unpack("<I", head[21:25])[0]
+                    return (b0 & 0x3FFF) + 1
+                if chunk == b"VP8 " and len(head) >= 28 and head[23:26] == b"\x9d\x01\x2a":
+                    return struct.unpack("<H", head[26:28])[0] & 0x3FFF
             if head[:2] == b"\xff\xd8":
                 f.seek(2)
                 while True:
@@ -121,13 +130,21 @@ def resolve_image_tier(
         return "custom", global_max_width
 
     tier_map = {"icon": icon_w, "compact": compact_w, "medium": medium_w, "wide": wide_w}
-    if overrides and filename in overrides:
-        val = overrides[filename]
-        if isinstance(val, int) and val > 0:
-            return "override", val
-        if isinstance(val, str) and val.lower() in tier_map:
-            t = val.lower()
-            return t, tier_map[t]
+    if overrides:
+        ov_key = filename if filename in overrides else None
+        if ov_key is None:
+            stem = os.path.splitext(filename)[0]
+            for k in overrides:
+                if os.path.splitext(k)[0] == stem:
+                    ov_key = k
+                    break
+        if ov_key is not None:
+            val = overrides[ov_key]
+            if isinstance(val, int) and val > 0:
+                return "override", val
+            if isinstance(val, str) and val.lower() in tier_map:
+                t = val.lower()
+                return t, tier_map[t]
 
     lower = filename.lower()
     if lower.startswith(ICON_PREFIXES) or any(m in lower for m in ICON_MARKERS):
@@ -296,21 +313,95 @@ def optimize_jpg(
             os.remove(tmp)
 
 
+def export_smart_webp(
+    src_path: str,
+    dst_path: str,
+    max_width: int | None = None,
+    quality: int = 82,
+    diagram_colors: int = 128,
+) -> tuple[int, str]:
+    """Export Smart WebP: lossy q=82 for covers/JPEGs, pngquant(128)+lossless WebP for sharp diagrams."""
+    src_l = os.path.basename(src_path).lower()
+    ext_l = os.path.splitext(src_path)[1].lower()
+    is_cover_or_photo = src_l.startswith(("cover", "foto_", "photo_")) or ext_l in (".jpg", ".jpeg")
+
+    if not is_cover_or_photo:
+        work_png = dst_path + ".smart_tmp.png"
+        q_png = dst_path + ".smart_q.png"
+        try:
+            from PIL import Image  # type: ignore
+
+            with Image.open(src_path) as im:
+                if max_width and im.width > max_width:
+                    new_h = max(1, int(im.height * (max_width / im.width)))
+                    im = im.resize((max_width, new_h), Image.Resampling.LANCZOS)
+                im.save(work_png, format="PNG")
+            pq = shutil.which("pngquant")
+            enc_src = work_png
+            used_q = "pillow"
+            if pq and diagram_colors > 0:
+                res = subprocess.run(
+                    [pq, str(diagram_colors), "--speed", "1", "--force", "--output", q_png, work_png],
+                    capture_output=True,
+                    text=True,
+                )
+                if res.returncode in (0, 99) and os.path.exists(q_png) and os.path.getsize(q_png) > 0:
+                    enc_src = q_png
+                    used_q = f"pngquant({diagram_colors})"
+            with Image.open(enc_src) as qim:
+                qim.save(dst_path, format="WEBP", lossless=True, quality=100, method=6)
+            return os.path.getsize(dst_path), f"{used_q}+webp-lossless"
+        except Exception:
+            pass
+        finally:
+            for tp in (work_png, q_png):
+                if os.path.exists(tp):
+                    os.remove(tp)
+
+    try:
+        from PIL import Image  # type: ignore
+
+        with Image.open(src_path) as im:
+            if max_width and im.width > max_width:
+                new_h = max(1, int(im.height * (max_width / im.width)))
+                im = im.resize((max_width, new_h), Image.Resampling.LANCZOS)
+            im.save(dst_path, format="WEBP", quality=quality, method=6)
+        return os.path.getsize(dst_path), f"pillow-webp(q={quality})"
+    except Exception:
+        im_bin = _find_imagemagick()
+        if im_bin:
+            cmd = [im_bin, src_path, "-strip"]
+            if max_width:
+                cmd.extend(["-resize", f"{max_width}x>"])
+            if not is_cover_or_photo:
+                cmd.extend(["-define", "webp:lossless=true", "-define", "webp:method=6", dst_path])
+            else:
+                cmd.extend(["-quality", str(quality), dst_path])
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode == 0 and os.path.exists(dst_path) and os.path.getsize(dst_path) > 0:
+                return os.path.getsize(dst_path), f"{os.path.basename(im_bin)}-webp({'lossless' if not is_cover_or_photo else f'q={quality}'})"
+    return 0, "webp-unavailable"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Optimize course content/images PNG & JPG assets with content-aware 4-tier sizing."
+        description="Optimize course content/images assets with content-aware 4-tier sizing (Smart WebP, PNG, JPG)."
     )
     parser.add_argument("--course-dir", required=True, help="Course directory containing content/images/")
     parser.add_argument("--png-colors", type=int, default=256, help="Max palette colors for PNG (default 256)")
     parser.add_argument("--chart-colors", type=int, default=32, help="Max palette colors for *_chart_*.png (default 32)")
+    parser.add_argument("--diagram-colors", type=int, default=128, help="Palette colors before lossless WebP for sharp diagrams (default 128)")
     parser.add_argument("--icon-width", type=int, default=None, help="Max width for per-item table icons (default from theme.json or 48)")
     parser.add_argument("--compact-width", type=int, default=None, help="Max width for compact/simple visuals (default from theme.json or 640)")
     parser.add_argument("--medium-width", type=int, default=None, help="Max width for standard content diagrams (default from theme.json or 840)")
     parser.add_argument("--wide-width", type=int, default=None, help="Max width for cover/roadmap wide visuals (default from theme.json or 1120)")
     parser.add_argument("--max-width", type=int, default=None, help="Optional single max width overriding all tiers")
-    parser.add_argument("--theme-file", default=None, help="Optional path to course theme.json (visual_standard.tiers)")
+    parser.add_argument("--theme-file", default=None, help="Optional path to course theme.json (visual_standard.tiers & format)")
     parser.add_argument("--sizes-file", default=None, help="Optional path to image_sizes.json overrides")
     parser.add_argument("--jpg-quality", type=int, default=82, help="JPEG quality 1-95 (default 82)")
+    parser.add_argument("--format", choices=["auto", "webp", "png", "both"], default="auto", help="Output format: auto (follows theme.json, webp default), webp, png, or both")
+    parser.add_argument("--webp-quality", type=int, default=82, help="Lossy WebP quality for covers/photos 1-100 (default 82)")
+    parser.add_argument("--keep-source", action="store_true", help="Keep original .png/.jpg when converting to .webp")
     parser.add_argument("--dry-run", action="store_true", help="Report file sizes without modifying files")
     args = parser.parse_args()
 
@@ -327,6 +418,29 @@ def main() -> int:
 
     overrides = load_size_overrides(args.course_dir, sizes_file=args.sizes_file)
     files = sorted(glob.glob(os.path.join(img_dir, "*")))
+    has_webp = any(os.path.splitext(p)[1].lower() == ".webp" for p in files if os.path.isfile(p))
+
+    tpath = args.theme_file or os.path.join(args.course_dir, "content", "charts", "theme.json")
+    theme_fmt: str | None = None
+    if tpath and os.path.exists(tpath):
+        try:
+            with open(tpath, "r", encoding="utf-8") as tf:
+                tdata = json.load(tf)
+            raw_fmt = tdata.get("visual_standard", {}).get("format") if isinstance(tdata, dict) else None
+            if isinstance(raw_fmt, str) and raw_fmt.strip():
+                theme_fmt = raw_fmt.strip().lower()
+        except Exception:
+            theme_fmt = None
+
+    if args.format != "auto":
+        out_fmt = args.format
+    elif theme_fmt in ("webp", "png", "both"):
+        out_fmt = theme_fmt
+    elif has_webp:
+        out_fmt = "webp"
+    else:
+        out_fmt = "png"
+
     tot_before = 0
     tot_after = 0
     for fpath in files:
@@ -334,7 +448,7 @@ def main() -> int:
             continue
         ext = os.path.splitext(fpath)[1].lower()
         name = os.path.basename(fpath)
-        if ext not in (".png", ".jpg", ".jpeg"):
+        if ext not in (".png", ".jpg", ".jpeg", ".webp"):
             continue
 
         tier, max_w = resolve_image_tier(
@@ -347,19 +461,54 @@ def main() -> int:
             global_max_width=args.max_width,
         )
         w_before = _get_image_width(fpath)
-        if ext == ".png":
-            cols = args.chart_colors if (tier == "icon" or "chart" in name.lower() or "simple" in name.lower()) else args.png_colors
-            b, a, mode = optimize_png(fpath, colors=cols, max_width=max_w, dry_run=args.dry_run)
+        b = os.path.getsize(fpath)
+
+        if out_fmt == "webp" and not args.dry_run:
+            stem = os.path.splitext(fpath)[0]
+            webp_path = stem + ".webp"
+            a, mode = export_smart_webp(
+                fpath,
+                webp_path,
+                max_width=max_w,
+                quality=args.webp_quality,
+                diagram_colors=args.diagram_colors,
+            )
+            if a <= 0:
+                a, mode = b, "webp-failed"
+            elif ext != ".webp" and not args.keep_source and os.path.exists(fpath):
+                os.remove(fpath)
+            w_after = _get_image_width(webp_path) or w_before
+            out_name = os.path.basename(webp_path)
         else:
-            b, a, mode = optimize_jpg(fpath, max_width=max_w, quality=args.jpg_quality, dry_run=args.dry_run)
-        w_after = _get_image_width(fpath)
+            if ext == ".png":
+                cols = args.chart_colors if (tier == "icon" or "chart" in name.lower() or "simple" in name.lower()) else args.png_colors
+                b, a, mode = optimize_png(fpath, colors=cols, max_width=max_w, dry_run=args.dry_run)
+            elif ext == ".webp":
+                a, mode = (
+                    export_smart_webp(fpath, fpath, max_width=max_w, quality=args.webp_quality, diagram_colors=args.diagram_colors)
+                    if not args.dry_run
+                    else (b, f"dry-run(max_w={max_w})")
+                )
+            else:
+                b, a, mode = optimize_jpg(fpath, max_width=max_w, quality=args.jpg_quality, dry_run=args.dry_run)
+            w_after = _get_image_width(fpath)
+            out_name = name
+            if out_fmt == "both" and ext != ".webp" and not args.dry_run:
+                stem = os.path.splitext(fpath)[0]
+                export_smart_webp(
+                    fpath,
+                    stem + ".webp",
+                    max_width=None,
+                    quality=args.webp_quality,
+                    diagram_colors=args.diagram_colors,
+                )
 
         tot_before += b
         tot_after += a
         saved_pct = ((b - a) / b * 100.0) if b else 0.0
         w_str = f"{w_before or '?'}->{w_after or '?'}px"
         print(
-            f"{name:40s} [{tier:8s}] {w_str:13s} "
+            f"{out_name:40s} [{tier:8s}] {w_str:13s} "
             f"{b/1024:7.1f} KB -> {a/1024:7.1f} KB ({saved_pct:4.1f}% saved) [{mode}]"
         )
 

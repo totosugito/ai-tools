@@ -48,4 +48,5 @@ Lengkapi setiap entri di `sources_manifest.json` sesuai [manifest_schema.json](m
 - `id`, `type` (`"local"` | `"web"`), `title`, `url` *(wajib full URL halaman, bukan domain saja)*, `file_path` *(relatif `<course_dir>`)*, `tag`, dan `summary` *(2–3 kalimat)*.
 - `scope_check`: ubah dari `"pending"` menjadi `"in_scope"` | `"partial"` | `"out_of_scope_suspect"` + `scope_note` singkat.
 - `grade_fit` & `allowed_depth`: diisi oleh `manage_manifest.py check-grade` (`"exact_match"` | `"too_basic"` | `"too_advanced"` | `"mixed_general"`). Untuk sumber umum (`mixed_general`/`too_advanced`) yang tetap akurat dan ingin dipakai, **wajib isi `allowed_depth`**.
+- `topic_relevance_pct`, `value_add_pct`, `confidence_pct`, `recommendation`, & `curation_note`: otomatis dihitung oleh `check-grade` sebagai bantuan kurasi (`recommended` / `optional` / `skip`); `curation_note` boleh diperjelas oleh agent berdasarkan isi artikel.
 - `status`: `"pending_review"` untuk sumber web baru; `"approved"` untuk bahan lokal yang dikonfirmasi.

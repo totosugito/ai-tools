@@ -40,6 +40,23 @@
             }
           },
           "allowed_depth": { "type": "string" },
+          "topic_relevance_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "value_add_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "confidence_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "recommendation": {
+            "type": "string",
+            "enum": ["recommended", "optional", "skip"]
+          },
+          "curation_note": { "type": "string" },
+          "score_signals": {
+            "type": "object",
+            "properties": {
+              "topic_overlap_pct": { "type": "number" },
+              "novel_concept_pct": { "type": "number" },
+              "has_local_anchor": { "type": "boolean" },
+              "promo_or_broken_flags": { "type": "integer" }
+            }
+          },
           "status": {
             "type": "string",
             "enum": ["pending_review", "approved", "rejected"]

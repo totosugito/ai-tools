@@ -39,6 +39,7 @@ variableFormulas: null         # null untuk soal konseptual; objek {variables, s
   - `variables`: daftar **minimal 5 set variasi angka** yang valid secara matematis (hindari pembagian nol/domain negatif), sertakan variabel pengecoh (`opt1`, `opt2`, ...). Lakukan pengecekan substitusi balik untuk menjamin akurasi tiap set.
   - `solutions`: ekspresi MathJS murni dengan nama variabel telanjang (tanpa `{{}}`, tanpa awalan `Math.`, **dilarang keras** ternary `? :`, perbandingan `===`, penggabungan string `+ '' +`, atau string jawaban teks di `solutions`).
   - Bila persamaan bervariasi tanda (+/- atau koefisien 1), simpan string persamaan final utuh langsung di dalam masing-masing objek `variables` (mis. `eq_str: "x^2 - 3x"`), lalu panggil `{{eq_str}}` di Markdown.
+  - **Format Pemisah Ribuan Nominal Uang (`Rp`):** Setiap nominal uang $\ge 1.000$ **wajib** memakai awalan `Rp` / `\text{Rp}` (mis. `$\text{Rp}{{awal}}$`, `$\text{Rp}{{sisa}}$`) agar `compile_soal_md.py` otomatis menyisipkan pemisah titik ribuan (`\text{Rp}1.000.000`, `-\text{Rp}250.000`), atau sediakan variabel tampilan berpemisah titik (mis. `pinjam_rp: "1.000.000"`) / satuan `ribu rupiah` agar tidak muncul angka rapat tanpa titik (`Rp1000000`).
   - Jika `{{var}}` masuk subscript/superscript LaTeX, wajib `_{{{var}}}` / `^{{{var}}}`.
 
 ---

@@ -35,7 +35,7 @@ Perhatikan `target_level`, `grade_profile`, `illustration_pct`, `scope_boundarie
 ### Langkah 3: Tulis Modul Materi ke `<course_dir>/<unit.output_path>`
 Susun modul sesuai [writing_standards.md](references/writing_standards.md) dengan struktur:
 1. **Header & Tujuan Belajar:** Judul (`# ...`), keterangan singkat `target_level`, dan 2–3 poin tujuan belajar.
-2. **Pengantar Singkat:** Pertanyaan pemantik atau contoh nyata dekat dengan siswa.
+2. **Pengantar Singkat:** Pertanyaan pemantik atau contoh nyata dekat dengan siswa (sisipkan 1–2 foto nyata berlisensi bebas yang relevan di awal bab bila tersedia di `sources` / `visual_standards.md`, lengkap dengan caption `*Gambar: ... (Sumber: [Nama/Wikimedia Commons](<URL halaman penuh>))*` dan entri di `## Referensi`).
 3. **Pembahasan Materi:** Sub-judul rapi (`##`, `###`), penekanan `**istilah**`, callout BlockNote bila relevan, tabel GFM Markdown bila `params.include_table == true`, dan visual bermakna sesuai [visual_standards.md](references/visual_standards.md) (bila `illustration_pct > 0`).
 4. **Rangkuman** *(wajib bila `params.include_summary == true`)*: 3–5 poin inti ringkas.
 5. **Referensi** *(wajib bila `params.include_references != false`)*: Daftar `[Judul Sumber](URL)` persis dari `unit.source_citations` (wajib full URL halaman, bukan hanya domain) tanpa mengarang atau mengubah URL.

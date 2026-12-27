@@ -496,6 +496,37 @@ def build_index(
         )
     report_lines.append("")
 
+    manifest_path = os.path.join(course_dir, "sources_manifest.json")
+    if os.path.exists(manifest_path):
+        try:
+            manifest = load_json(manifest_path)
+            m_sources = manifest.get("sources", [])
+            has_scores = any(
+                isinstance(s.get("confidence_pct"), int) or isinstance(s.get("topic_relevance_pct"), int)
+                for s in m_sources
+            )
+            if m_sources and has_scores:
+                report_lines.extend([
+                    "## Ringkasan Kurasi Sumber",
+                    "",
+                    "| ID | Tipe | Judul | Relevansi | Nilai Tambah | Keyakinan | Status |",
+                    "| :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+                ])
+                for s in m_sources:
+                    sid = s.get("id", "-")
+                    stype = s.get("type", "-")
+                    stitle = (s.get("title") or "-").replace("|", "\\|")
+                    rel = f"{s['topic_relevance_pct']}%" if isinstance(s.get("topic_relevance_pct"), int) else "-"
+                    val = f"{s['value_add_pct']}%" if isinstance(s.get("value_add_pct"), int) else "-"
+                    cp = s.get("confidence_pct")
+                    rec = s.get("recommendation")
+                    conf = f"{rec} ({cp}%)" if isinstance(cp, int) and rec else (f"{cp}%" if isinstance(cp, int) else "-")
+                    st = s.get("status", "-")
+                    report_lines.append(f"| `{sid}` | `{stype}` | {stitle} | {rel} | {val} | {conf} | `{st}` |")
+                report_lines.append("")
+        except Exception:
+            pass
+
     seen_refs: set[str] = set()
     ref_items: list[str] = []
     if cov_src:

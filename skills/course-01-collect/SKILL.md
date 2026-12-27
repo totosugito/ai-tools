@@ -32,7 +32,7 @@ Baik ada bahan lokal maupun tidak, **tampilkan ringkasan default aktif** terlebi
 | **Asset Bank Global** | `/media/toto/backup/Build/ai-result/asset-bank/` | Ya |
 | **Jenjang & Cakupan** | Sesuai `target_level` (`SD`/`SMP`/`SMA`/`UMUM`) & `scope` bahan lokal/survei | Ya |
 | **Porsi Ilustrasi (`illustration_pct`)** | **`SD: 75%`**, **`SMP: 50%`**, **`SMA: 35%`**, **`UMUM: 25%`** | Ya (`0–100%`) |
-| **Tema & Backend Ilustrasi (`theme.json`)** | Disimpan 1 kali di `<course_dir>/content/charts/theme.json`: format **`png` + `pngquant`**, `sprite_backend`: **`auto`** (`comfyui-qwen` lokal jika tersedia, atau `external` / `none`) | Ya (`comfyui-qwen` / `external` / `none`) |
+| **Tema & Backend Ilustrasi (`theme.json`)** | Disimpan 1 kali di `<course_dir>/content/charts/theme.json`: format **`webp` (Smart WebP: cover lossy q82, diagram `pngquant 128 + lossless`)**, `sprite_backend`: **`auto`** (`comfyui-qwen` lokal jika tersedia, atau `external` / `none`) | Ya (`comfyui-qwen` / `external` / `none`) |
 | **Granularitas & Ukuran Visual** | Otomatis (`full` / `per_item_icon` inline tabel / `per_item_spot`), **4 tier** dari `theme.json` (`<=48px`–`1120px`) | Ya |
 | **Komposisi Unit & Format Soal** | `TIPE_TEXT` + `TIPE_SOAL` per sub-bab *(video opsional)*; bank soal auto-grading (`5` tampil, pool `5–10+`) | Ya |
 
@@ -57,16 +57,17 @@ python3 ~/.claude/skills/school-illustrator/scripts/init_theme.py \
 ### Langkah 2: Rumuskan Topik & Query Terarah
 1. Normalisasi istilah topik ke istilah kurikulum yang tepat bila perlu.
 2. Turunkan **3–6 query pencarian** (`3–5` hasil/query) yang eksplisit menyertakan jenjang & kurikulum (jika belum ada bahan lokal, lakukan 1 query survei dulu).
+3. **Jangkar Foto Nyata Berlisensi Bebas (`illustration_pct >= 50`, Opsional tapi Dianjurkan):** Jika topik punya objek dunia nyata kuat (gunung, termometer, jembatan, sel, dll.), cari **1–2 foto nyata berlisensi bebas** (`CC0` / `CC-BY` / `CC-BY-SA`, mis. di `commons.wikimedia.org`) dengan `search_web`, catat URL halaman berkas penuh (`https://commons.wikimedia.org/wiki/File:...`) + lisensi/atribusi agar bisa disisipkan di awal bab oleh `course-04-text`.
 
 ### Langkah 3: Search, Saring, & Extract
 - **Opsi A (Disarankan):** pakai tool web search bawaan agent (`search_web`) untuk mengumpulkan URL bersih, saring URL di luar cakupan ke `rejected_urls`, lalu jalankan `extract.py --urls ...`.
 - **Opsi B (CLI mandiri):** gunakan `search.py` dan `extract.py` sesuai opsi lengkap & aturan fallback di [collect_cli_guide.md](references/collect_cli_guide.md). *(Jangan paralel saat memakai CloakBrowser; berhenti bila muncul CAPTCHA.)*
 
-### Langkah 4: Cek Jenjang, Review & Validasi Manifest
+### Langkah 4: Cek Jenjang, Skor Kesesuaian, Review & Validasi Manifest
 ```bash
 python3 <SKILL_DIR>/scripts/manage_manifest.py check-grade --course-dir "<course_dir>" --target-level "<jenjang_target>"
 ```
-Baca ringkas artikel web, lengkapi `scope_check` / `allowed_depth` / `summary` sesuai [manifest_schema.json](references/manifest_schema.json) (detail di [collect_cli_guide.md](references/collect_cli_guide.md)), lalu bangun tabel review dan validasi:
+Perintah di atas otomatis menghitung `grade_fit`, `topic_relevance_pct`, `value_add_pct`, `confidence_pct`, dan `recommendation` (`recommended` / `optional` / `skip`). Baca ringkas artikel web, lengkapi `scope_check` / `allowed_depth` / `summary` / `curation_note` sesuai [manifest_schema.json](references/manifest_schema.json) (detail di [collect_cli_guide.md](references/collect_cli_guide.md)), lalu bangun tabel review dan validasi:
 ```bash
 python3 <SKILL_DIR>/scripts/manage_manifest.py review --course-dir "<course_dir>"
 python3 <SKILL_DIR>/scripts/manage_manifest.py validate --course-dir "<course_dir>"

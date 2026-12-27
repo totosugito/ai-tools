@@ -18,7 +18,38 @@ VALID_TYPES = {"local", "web"}
 VALID_STATUSES = {"pending_review", "approved", "rejected"}
 VALID_SCOPE_CHECKS = {"pending", "in_scope", "partial", "out_of_scope_suspect"}
 VALID_GRADE_FITS = {"pending", "exact_match", "too_basic", "too_advanced", "mixed_general"}
+VALID_RECOMMENDATIONS = {"recommended", "optional", "skip"}
 DEFAULT_ILLUSTRATION_PCT = {"SD": 75, "SMP": 50, "SMA": 35, "UNIV": 25, "UMUM": 25}
+_GRADE_MAX_AVG_WORDS = {"SD": 24.0, "SMP": 28.0, "SMA": 34.0, "UNIV": 40.0}
+
+_STOPWORDS_ID = {
+    "yang", "dan", "atau", "dari", "pada", "untuk", "dengan", "adalah", "yaitu", "ialah",
+    "sebagai", "dalam", "oleh", "jika", "bila", "maka", "agar", "karena", "sehingga",
+    "dapat", "bisa", "akan", "telah", "sudah", "belum", "tidak", "bukan", "juga", "serta",
+    "antara", "semua", "setiap", "beberapa", "suatu", "satu", "dua", "tiga", "empat",
+    "lima", "ini", "itu", "tersebut", "berikut", "seperti", "misalnya", "contoh", "cara",
+    "hasil", "nilai", "lebih", "kurang", "sama", "besar", "kecil", "lain", "lainnya",
+    "kamu", "kalian", "kita", "mereka", "anda", "saya", "nya", "hal", "bagian", "tentang",
+    "halaman", "bab", "sub", "source", "page", "div", "img", "src", "alt", "width",
+    "table", "border", "http", "https", "www", "com", "html", "blog", "images", "jpg",
+    "png", "gif", "webp", "article", "query", "tag", "url", "docs", "google",
+}
+_PROMO_BOILERPLATE_CUES = (
+    "ruangbelajar",
+    "download aplikasinya",
+    "tunggu apalagi",
+    "share dan juga menyukai",
+    "baca juga",
+    "tutorial lainnya",
+    "cta ",
+)
+_REFRESHER_CUES = (
+    "mengingat kembali",
+    "kurikulum 2013",
+    "kemendikbud",
+    "2017",
+    "sd/mi",
+)
 
 _BAND_RANK = {"SD": 1, "SMP": 2, "SMA": 3, "UNIV": 4}
 _LOWER_ADVANCED_TERMS = (
@@ -134,6 +165,132 @@ def analyze_grade_fit(text: str, target_level: str, url: str = "") -> tuple[str,
         return "exact_match", signals
 
     return "mixed_general", signals
+
+
+def _extract_content_tokens(text: str) -> set[str]:
+    cleaned = re.sub(r"```.*?```", " ", text, flags=re.S)
+    cleaned = re.sub(r"https?://\S+", " ", cleaned)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    tokens = set()
+    for tok in re.findall(r"[a-zA-ZÀ-ÿ]{3,}", cleaned.lower()):
+        if tok not in _STOPWORDS_ID:
+            tokens.add(tok)
+    return tokens
+
+
+def _clamp_pct(val: float) -> int:
+    return max(0, min(100, int(round(val))))
+
+
+def score_source_relevance_and_value(
+    src: dict,
+    text: str,
+    topic: str,
+    target_level: str,
+    local_anchor_tokens: set[str],
+    grade_fit: str,
+    signals: dict,
+    course_dir: str = "",
+) -> dict:
+    """Compute deterministic topic relevance, value-add vs local anchor, and curation confidence."""
+    stype = src.get("type", "web")
+    target_band = _detect_target_band(target_level) or "SMP"
+    avg_words = float(signals.get("avg_sentence_words") or 0.0)
+    max_words = _GRADE_MAX_AVG_WORDS.get(target_band, 28.0)
+
+    topic_tokens = _extract_content_tokens(f"{topic} {src.get('tag', '')}")
+    src_tokens = _extract_content_tokens(f"{src.get('title', '')} {text}")
+    has_local = bool(local_anchor_tokens)
+
+    if stype == "local":
+        t_hit = len(topic_tokens & src_tokens) / max(1, len(topic_tokens)) if topic_tokens else 1.0
+        rel_pct = _clamp_pct(max(90.0, 80.0 + 20.0 * t_hit))
+        grade_score = 95 if grade_fit == "exact_match" else (88 if grade_fit == "mixed_general" else 75)
+        conf_pct = _clamp_pct(0.55 * rel_pct + 0.45 * grade_score)
+        return {
+            "topic_relevance_pct": rel_pct,
+            "value_add_pct": 100,
+            "confidence_pct": conf_pct,
+            "recommendation": "recommended",
+            "score_signals": {
+                "topic_overlap_pct": round(t_hit * 100.0, 1),
+                "novel_concept_pct": 100.0,
+                "has_local_anchor": True,
+                "promo_or_broken_flags": 0,
+            },
+        }
+
+    # Web source scoring
+    anchor_vocab = topic_tokens | local_anchor_tokens
+    topic_hit = len(topic_tokens & src_tokens) / max(1, len(topic_tokens)) if topic_tokens else 0.5
+    anchor_hit = len(anchor_vocab & src_tokens) / max(1, min(len(anchor_vocab), 40)) if anchor_vocab else topic_hit
+    base_overlap = 0.65 * topic_hit + 0.35 * min(1.0, anchor_hit)
+
+    rel_score = 45.0 + 55.0 * min(1.0, base_overlap * 1.35)
+    if grade_fit == "mixed_general":
+        rel_score -= 10.0
+    elif grade_fit in ("too_basic", "too_advanced"):
+        rel_score -= 25.0
+
+    if avg_words > max_words:
+        rel_score -= min(15.0, (avg_words - max_words) * 0.8)
+
+    text_low = text.lower()
+    flags = sum(1 for cue in _PROMO_BOILERPLATE_CUES if cue in text_low)
+    # Detect unresolved external docs/drawing links or missing downloaded web images
+    flags += len(re.findall(r"https://docs\.google\.com/\S+", text_low))
+    if course_dir:
+        web_dir = os.path.join(course_dir, "sources", "web")
+        for iref in src.get("images", []):
+            rel_img = iref.get("file", "")
+            if rel_img and not os.path.exists(os.path.join(web_dir, rel_img)):
+                flags += 1
+    rel_score -= min(15.0, flags * 3.5)
+    rel_pct = _clamp_pct(rel_score)
+
+    if has_local:
+        novel_tokens = src_tokens - local_anchor_tokens
+        novel_ratio = len(novel_tokens) / max(1, len(src_tokens))
+        val_raw = novel_ratio * 100.0 * (rel_pct / 100.0)
+        if any(cue in text_low for cue in _REFRESHER_CUES):
+            val_raw -= 18.0
+        if grade_fit == "too_basic":
+            val_raw *= 0.5
+        val_pct = _clamp_pct(val_raw)
+    else:
+        val_pct = _clamp_pct(rel_pct * 0.9 + min(10.0, len(src_tokens) / 50.0))
+
+    grade_score = 95.0 if grade_fit == "exact_match" else (70.0 if grade_fit == "mixed_general" else 40.0)
+    if avg_words > max_words:
+        grade_score -= min(15.0, (avg_words - max_words) * 0.8)
+    grade_score -= min(15.0, flags * 4.0)
+
+    if has_local:
+        conf_raw = 0.45 * rel_pct + 0.35 * val_pct + 0.20 * grade_score
+    else:
+        conf_raw = 0.65 * rel_pct + 0.35 * grade_score
+    conf_pct = _clamp_pct(conf_raw)
+
+    if conf_pct >= 70 and rel_pct >= 65 and (not has_local or val_pct >= 25):
+        rec = "recommended"
+    elif conf_pct >= 45 and rel_pct >= 50:
+        rec = "optional"
+    else:
+        rec = "skip"
+
+    novel_pct_raw = (len(src_tokens - local_anchor_tokens) / max(1, len(src_tokens)) * 100.0) if has_local else 100.0
+    return {
+        "topic_relevance_pct": rel_pct,
+        "value_add_pct": val_pct,
+        "confidence_pct": conf_pct,
+        "recommendation": rec,
+        "score_signals": {
+            "topic_overlap_pct": round(topic_hit * 100.0, 1),
+            "novel_concept_pct": round(novel_pct_raw, 1),
+            "has_local_anchor": has_local,
+            "promo_or_broken_flags": flags,
+        },
+    }
 
 
 def _manifest_path(course_dir: str) -> str:
@@ -286,7 +443,11 @@ def cmd_add_local(
     return 0
 
 
-def cmd_check_grade(course_dir: str, target_level: str | None = None) -> int:
+def cmd_check_grade(
+    course_dir: str,
+    target_level: str | None = None,
+    include_rejected: bool = False,
+) -> int:
     course_abs = os.path.abspath(course_dir)
     if not os.path.exists(_manifest_path(course_abs)):
         raise FileNotFoundError(f"sources_manifest.json not found in {course_abs}")
@@ -298,25 +459,54 @@ def cmd_check_grade(course_dir: str, target_level: str | None = None) -> int:
     if not effective_target:
         raise ValueError("Provide --target-level or set 'target_level' in sources_manifest.json")
 
-    checked = 0
+    topic_str = f"{manifest.get('topic', '')} {manifest.get('normalized_topic', '')}".strip()
+
+    # Build combined local anchor vocabulary first
+    local_anchor_tokens: set[str] = set()
+    loaded_texts: dict[str, str] = {}
     for src in manifest.get("sources", []):
-        if src.get("status") == "rejected":
-            continue
         fpath = src.get("file_path", "")
         full_path = os.path.join(course_abs, fpath)
-        if not fpath or not os.path.isfile(full_path):
+        if fpath and os.path.isfile(full_path):
+            with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                txt = f.read()
+            loaded_texts[src.get("id", fpath)] = txt
+            if src.get("type") == "local" and src.get("status") != "rejected":
+                local_anchor_tokens |= _extract_content_tokens(f"{src.get('title', '')} {txt}")
+
+    checked = 0
+    for src in manifest.get("sources", []):
+        if src.get("status") == "rejected" and not include_rejected:
             continue
-        with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
-            txt = f.read()
+        sid = src.get("id", src.get("file_path", ""))
+        txt = loaded_texts.get(sid)
+        if txt is None:
+            continue
         fit, signals = analyze_grade_fit(txt, effective_target, url=src.get("url", ""))
         src["grade_fit"] = fit
         src["grade_signals"] = signals
+
+        scores = score_source_relevance_and_value(
+            src=src,
+            text=txt,
+            topic=topic_str,
+            target_level=effective_target,
+            local_anchor_tokens=local_anchor_tokens,
+            grade_fit=fit,
+            signals=signals,
+            course_dir=course_abs,
+        )
+        src.update(scores)
+
         checked += 1
         note = " (set allowed_depth!)" if fit in ("mixed_general", "too_advanced") and not src.get("allowed_depth") else ""
-        print(f"{src.get('id')}: grade_fit={fit} signals={signals}{note}")
+        print(
+            f"{src.get('id')}: grade_fit={fit} rel={scores['topic_relevance_pct']}% "
+            f"val={scores['value_add_pct']}% conf={scores['confidence_pct']}% ({scores['recommendation']}){note}"
+        )
 
     save_manifest(course_abs, manifest)
-    print(f"Checked grade fit for {checked} source(s) against '{effective_target}'.")
+    print(f"Checked grade fit & curation scores for {checked} source(s) against '{effective_target}'.")
     return cmd_review(course_abs)
 
 
@@ -361,8 +551,8 @@ def cmd_review(course_dir: str) -> int:
 
     if sources:
         lines.extend([
-            "| ID | Tipe | Judul | Tag | Scope Check | Grade Fit | Status | File / URL |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            "| ID | Tipe | Judul | Tag | Scope Check | Grade Fit | Relevansi | Nilai Tambah | Keyakinan | Status | File / URL |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :--- |",
         ])
         for s in sources:
             sid = s.get("id", "-")
@@ -375,11 +565,23 @@ def cmd_review(course_dir: str) -> int:
             gf = s.get("grade_fit") or "pending"
             if s.get("allowed_depth"):
                 gf = f"{gf} (batas: {s['allowed_depth'].replace('|', '\\|')})"
+            rel = f"{s['topic_relevance_pct']}%" if isinstance(s.get("topic_relevance_pct"), int) else "-"
+            val = f"{s['value_add_pct']}%" if isinstance(s.get("value_add_pct"), int) else "-"
+            conf_pct = s.get("confidence_pct")
+            rec = s.get("recommendation")
+            if isinstance(conf_pct, int) and rec:
+                conf = f"{rec} ({conf_pct}%)"
+            elif isinstance(conf_pct, int):
+                conf = f"{conf_pct}%"
+            else:
+                conf = "-"
             st = s.get("status", "-")
             fpath = s.get("file_path", "-")
             url = s.get("url", "")
             loc = f"`{fpath}`" + (f" ([link]({url}))" if url else "")
-            lines.append(f"| `{sid}` | `{stype}` | {title} | {tag} | {sc} | {gf} | `{st}` | {loc} |")
+            lines.append(
+                f"| `{sid}` | `{stype}` | {title} | {tag} | {sc} | {gf} | {rel} | {val} | {conf} | `{st}` | {loc} |"
+            )
     else:
         lines.append("*Belum ada sumber terdaftar di `sources_manifest.json`.*")
 
@@ -494,6 +696,15 @@ def validate_manifest(course_dir: str, schema_path: str | None = None) -> list[s
         if gf is not None and gf not in VALID_GRADE_FITS:
             raise ValueError(f"{sid}: invalid grade_fit '{gf}' (expected {sorted(VALID_GRADE_FITS)})")
 
+        for pct_field in ("topic_relevance_pct", "value_add_pct", "confidence_pct"):
+            pval = src.get(pct_field)
+            if pval is not None and (isinstance(pval, bool) or not isinstance(pval, int) or not (0 <= pval <= 100)):
+                raise ValueError(f"{sid}: invalid {pct_field} '{pval}' (expected integer 0..100)")
+
+        rec = src.get("recommendation")
+        if rec is not None and rec not in VALID_RECOMMENDATIONS:
+            raise ValueError(f"{sid}: invalid recommendation '{rec}' (expected {sorted(VALID_RECOMMENDATIONS)})")
+
         if not src.get("title"):
             raise ValueError(f"{sid}: missing 'title'")
         fpath = src.get("file_path", "")
@@ -547,9 +758,10 @@ def main() -> int:
     p_add.add_argument("--summary", default="")
     p_add.add_argument("--status", choices=["approved", "pending_review"], default="approved")
 
-    p_grade = sub.add_parser("check-grade", help="Heuristically analyze grade-level fit for collected sources")
+    p_grade = sub.add_parser("check-grade", help="Heuristically analyze grade-level fit, relevance, value-add, and confidence")
     p_grade.add_argument("--course-dir", required=True)
     p_grade.add_argument("--target-level", default=None, help="Target grade/level (e.g. 'SMP Kelas 7')")
+    p_grade.add_argument("--include-rejected", action="store_true", help="Also score sources marked rejected")
 
     p_rev = sub.add_parser("review", help="Generate <course_dir>/sources_review.md from manifest")
     p_rev.add_argument("--course-dir", required=True)
@@ -576,7 +788,11 @@ def main() -> int:
         if args.cmd == "add-local":
             return cmd_add_local(args.course_dir, args.files, tag=args.tag, summary=args.summary, status=args.status)
         if args.cmd == "check-grade":
-            return cmd_check_grade(args.course_dir, target_level=args.target_level)
+            return cmd_check_grade(
+                args.course_dir,
+                target_level=args.target_level,
+                include_rejected=args.include_rejected,
+            )
         if args.cmd == "review":
             return cmd_review(args.course_dir)
         if args.cmd == "curate":

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -1532,6 +1533,204 @@ class CourseSkillsTestSuite(unittest.TestCase):
                 report = f.read()
             # Bab 1 still has only 2 real illustrations (diagram_sel.png + contoh_gb.png in soal), NOT icon_a.png (which would make 3)
             self.assertIn("| Bab 1: Konsep Dasar | 50% | 30% | 20% | 0% | 50% | 50% | 2 |", report)
+
+    def test_21_curation_scores_and_report(self) -> None:
+        mm = load_module("manage_manifest", "course-01-collect/scripts/manage_manifest.py")
+        bi = load_module("build_index", "course-05-finalize/scripts/build_index.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, _ = self._build_valid_mini_course(tmp)
+            mm.cmd_init(course_dir, topic="Struktur Sel SMP Kelas 7", target_level="SMP")
+            local_p = os.path.join(course_dir, "sources", "local", "s1.md")
+            write_text(
+                local_p,
+                "# Struktur Sel SMP\n\nSel memiliki membran sel, inti sel, dan sitoplasma untuk kehidupan makhluk hidup.",
+            )
+            web_dup = os.path.join(course_dir, "sources", "web", "articles", "a_dup.md")
+            write_text(
+                web_dup,
+                "# Mengingat Kembali Sel\n\nKurikulum 2013 SD/MI. Membran sel inti sel sitoplasma. Download aplikasinya di ruangbelajar.",
+            )
+            web_rich = os.path.join(course_dir, "sources", "web", "articles", "a_rich.md")
+            write_text(
+                web_rich,
+                "# Organel Sel SMP Kelas 7\n\nMitokondria menghasilkan energi respirasi seluler, sedangkan kloroplas berperan dalam fotosintesis tumbuhan.",
+            )
+            mm.save_manifest(
+                course_dir,
+                {
+                    "topic": "Struktur Sel SMP Kelas 7",
+                    "target_level": "SMP",
+                    "sources": [
+                        {
+                            "id": "local_01",
+                            "type": "local",
+                            "title": "Struktur Sel SMP",
+                            "file_path": "sources/local/s1.md",
+                            "status": "approved",
+                        },
+                        {
+                            "id": "web_01",
+                            "type": "web",
+                            "title": "Mengingat Kembali Sel",
+                            "url": "https://example.com/dup",
+                            "file_path": "sources/web/articles/a_dup.md",
+                            "status": "pending_review",
+                        },
+                        {
+                            "id": "web_02",
+                            "type": "web",
+                            "title": "Organel Sel SMP Kelas 7",
+                            "url": "https://example.com/rich",
+                            "file_path": "sources/web/articles/a_rich.md",
+                            "status": "pending_review",
+                        },
+                    ],
+                    "rejected_urls": [],
+                },
+            )
+            self.assertEqual(mm.cmd_check_grade(course_dir, target_level="SMP"), 0)
+            self.assertEqual(mm.validate_manifest(course_dir), [])
+            m = mm.load_manifest(course_dir)
+            by_id = {s["id"]: s for s in m["sources"]}
+            self.assertGreaterEqual(by_id["local_01"]["topic_relevance_pct"], 90)
+            self.assertEqual(by_id["local_01"]["value_add_pct"], 100)
+            self.assertEqual(by_id["local_01"]["recommendation"], "recommended")
+            self.assertGreater(by_id["web_02"]["value_add_pct"], by_id["web_01"]["value_add_pct"])
+            self.assertGreater(by_id["web_02"]["confidence_pct"], by_id["web_01"]["confidence_pct"])
+
+            with open(os.path.join(course_dir, "sources_review.md"), encoding="utf-8") as f:
+                rev = f.read()
+            self.assertIn("| Relevansi | Nilai Tambah | Keyakinan |", rev)
+
+            bi.build_index(course_dir)
+            with open(os.path.join(course_dir, "COURSE_REPORT.md"), encoding="utf-8") as f:
+                rep = f.read()
+            self.assertIn("## Ringkasan Kurasi Sumber", rep)
+            self.assertIn("recommended (", rep)
+
+    def test_22_qa_diagram_visual_craft_gates(self) -> None:
+        qa_path = os.path.expanduser("~/.claude/skills/school-illustrator/scripts/qa_diagram.py")
+        if not os.path.exists(qa_path):
+            self.skipTest("school-illustrator skill not installed")
+        if importlib.util.find_spec("PIL") is None:
+            self.skipTest("Pillow not installed in current interpreter")
+        spec_mod = importlib.util.spec_from_file_location("qa_diagram", qa_path)
+        assert spec_mod is not None and spec_mod.loader is not None
+        qa = importlib.util.module_from_spec(spec_mod)
+        spec_mod.loader.exec_module(qa)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Text-poster detection
+            poster_spec = {
+                "layout": "custom-scene",
+                "shapes": [{"kind": "rect", "x": 5, "y": 5, "w": 40, "h": 40, "stroke": "#1d4ed8"}],
+                "labels": [
+                    {"x": 20, "y": 15, "text": "A"},
+                    {"x": 20, "y": 25, "text": "B"},
+                    {"x": 20, "y": 35, "text": "C"},
+                    {"x": 20, "y": 45, "text": "D"},
+                ],
+            }
+            issues_p = qa.check_visual_craft(None, poster_spec)
+            self.assertTrue(any("Text-poster" in m for m in issues_p), issues_p)
+
+            # 2. Long label & missing axis tick detection via lint_diagram_spec
+            nl_spec = {
+                "layout": "math-geometry",
+                "numberline": {
+                    "min": -10,
+                    "max": 10,
+                    "step": 2,
+                    "markers": [{"x": -3}],
+                    "jumps": [{"from": 0, "to": -4, "label": "Langkah 1 dari nol ke kiri empat satuan"}],
+                },
+            }
+            issues_nl = qa.lint_diagram_spec(nl_spec, {}, 840, 280)
+            self.assertTrue(any("not labeled on axis ticks" in m for m in issues_nl), issues_nl)
+            self.assertTrue(any("Long jump label" in m for m in issues_nl), issues_nl)
+
+            # 3. Excess whitespace detection (PIL)
+            from PIL import Image, ImageDraw
+            ws_img = os.path.join(tmp, "too_empty.png")
+            im = Image.new("RGB", (400, 400), (255, 255, 255))
+            draw = ImageDraw.Draw(im)
+            draw.rectangle([50, 180, 350, 220], fill=(29, 78, 216))
+            im.save(ws_img)
+            issues_ws = qa.check_visual_craft(qa.Path(ws_img), None)
+            self.assertTrue(any("Excess vertical whitespace" in m for m in issues_ws), issues_ws)
+
+    def test_23_smart_webp_default_and_validation(self) -> None:
+        opt = load_module("optimize_images", "course-05-finalize/scripts/optimize_images.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+
+        # Pure-stdlib WebP VP8L header builder (19-byte VP8L payload for 640x360) -> works even without Pillow
+        def make_vp8l_webp(w: int, h: int) -> bytes:
+            packed = ((w - 1) & 0x3FFF) | (((h - 1) & 0x3FFF) << 14)
+            vp8l_payload = b"\x2f" + struct.pack("<I", packed) + b"\x00\x00\x00\x00"
+            riff_body = b"WEBP" + b"VP8L" + struct.pack("<I", len(vp8l_payload)) + vp8l_payload
+            return b"RIFF" + struct.pack("<I", len(riff_body)) + riff_body
+
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir, plan = self._build_valid_mini_course(tmp)
+            plan["units"][3]["status"] = "skipped"
+            write_json(os.path.join(course_dir, "course_plan.json"), plan)
+            cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+            cs.compile_unit(course_dir, "u_01_01_03")
+
+            # Verify stdlib WebP parser in both opt & vc (no warnings on valid 640px WebP)
+            webp_path = os.path.join(course_dir, "content", "images", "diagram_sample.webp")
+            write_bytes(webp_path, make_vp8l_webp(640, 360))
+            self.assertEqual(opt._get_image_width(webp_path), 640)
+            self.assertEqual(vc._get_image_width(webp_path), 640)
+
+            t_path = os.path.join(course_dir, "content", "01_01_TEXT_sel.md")
+            with open(t_path, encoding="utf-8") as f:
+                t_txt = f.read()
+            write_text(
+                t_path,
+                t_txt.replace(
+                    "## Rangkuman",
+                    "![Diagram struktur sel contoh WebP](images/diagram_sample.webp)\n\n"
+                    "*Gambar: Diagram struktur sel untuk uji WebP. (Diagram 2D internal)*\n\n## Rangkuman",
+                ),
+            )
+            errs, warns = vc.validate_content(course_dir, strict_planned=True, strict_db=True)
+            self.assertEqual(errs, [])
+            self.assertFalse(any("could not determine pixel width" in w for w in warns), warns)
+
+            # Test theme.json format='webp' triggers PNG -> WebP conversion when Pillow/magick is present
+            if shutil.which("magick") or shutil.which("convert") or importlib.util.find_spec("PIL") is not None:
+                theme_dir = os.path.join(course_dir, "content", "charts")
+                write_json(os.path.join(theme_dir, "theme.json"), {"visual_standard": {"format": "webp"}})
+                png_src = os.path.join(course_dir, "content", "images", "bagan_test.png")
+                write_bytes(png_src, make_png(900, 400))
+                res = subprocess.run(
+                    [sys.executable, os.path.join(SKILLS_ROOT, "course-05-finalize", "scripts", "optimize_images.py"), "--course-dir", course_dir],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+                webp_conv = os.path.join(course_dir, "content", "images", "bagan_test.webp")
+                self.assertTrue(os.path.exists(webp_conv), res.stdout + res.stderr)
+                self.assertFalse(os.path.exists(png_src))
+                self.assertLessEqual(opt._get_image_width(webp_conv), 840)
+
+    def test_24_currency_thousands_separator(self) -> None:
+        cs = load_module("compile_soal_md", "course-04-soal/scripts/compile_soal_md.py")
+        vc = load_module("validate_content", "course-05-finalize/scripts/validate_content.py")
+
+        self.assertEqual(
+            cs.format_currency_rp(r"Pinjaman $\text{Rp}1000000$, sisa $\text{Rp}-250000$, atau Rp50000"),
+            r"Pinjaman $\text{Rp}1.000.000$, sisa $-\text{Rp}250.000$, atau Rp50.000",
+        )
+        # Do not double-format numbers already separated with dots
+        self.assertEqual(cs.format_currency_rp(r"$\text{Rp}1.000.000$"), r"$\text{Rp}1.000.000$")
+
+        errs: list[str] = []
+        warns: list[str] = []
+        vc._check_global_prose_rules("unit_test", r"Total biaya $\text{Rp}1000000$ dan Rp50.000.", errs, warns, strict_db=True)
+        self.assertEqual(errs, [])
+        self.assertTrue(any("lack dot thousands separator" in w for w in warns), warns)
 
 
 if __name__ == "__main__":
