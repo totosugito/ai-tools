@@ -15,7 +15,9 @@ def main():
     parser.add_argument("--output-dir", type=str, default=None, help="Directory where subdirectories for each PDF will be created (defaults to input-dir)")
     parser.add_argument("--pages", type=str, default="all", help="Page indices to process for each document (default: 'all')")
     parser.add_argument("--host", type=str, default="http://0.0.0.0:8000/v1", help="vLLM server API base URL")
-    parser.add_argument("--model", type=str, default="PaddlePaddle/PaddleOCR-VL-1.6", help="Model name served by vLLM")
+    parser.add_argument("--model", type=str, default="PaddlePaddle/PaddleOCR-VL-1.8", help="Model name served by vLLM")
+    parser.add_argument("--pipeline-version", type=str, default=None, help="Optional PaddleOCRVL pipeline version (e.g. 'v1.6', 'v1.8')")
+    parser.add_argument("--restructure-pages", action="store_true", help="Enable cross-page restructuring (PaddleOCR-VL-1.8)")
     parser.add_argument("--scale", type=float, default=2.0, help="Render resolution scale")
     parser.add_argument("--format", type=str, default="markdown", choices=["text", "markdown", "md", "html", "json"], help="Output file format")
     parser.add_argument("--css", action="store_true", help="Enable inline CSS styles in generated HTML tables")
@@ -23,6 +25,8 @@ def main():
     parser.add_argument("--no-remove-watermark", action="store_true", help="Disable watermark removal")
     parser.add_argument("--watermark-min-width", type=float, default=300.0, help="Minimum width for an image object to be treated as a watermark")
     parser.add_argument("--save-page-image", action="store_true", help="Keep intermediate page PNG images in the output directory")
+    parser.add_argument("--generate-toc", action="store_true", help="Generate <basename>-toc.json mapping chapters/sections to actual page_*.md files")
+    parser.add_argument("--toc-only", action="store_true", help="Skip OCR/vLLM and only generate <basename>-toc.json from existing page_*.md files")
     args = parser.parse_args()
 
     input_dir = os.path.abspath(args.input_dir)
@@ -65,8 +69,13 @@ def main():
             "--margin-filter", str(args.margin_filter),
             "--remove-watermark", "false" if args.no_remove_watermark else "true",
             "--watermark-min-width", str(args.watermark_min_width),
-            "--save-page-image", "true" if args.save_page_image else "false"
+            "--save-page-image", "true" if args.save_page_image else "false",
+            "--generate-toc", "true" if args.generate_toc else "false",
+            "--toc-only", "true" if args.toc_only else "false",
+            "--restructure-pages", "true" if args.restructure_pages else "false",
         ]
+        if args.pipeline_version:
+            cmd.extend(["--pipeline-version", args.pipeline_version])
 
         try:
             result = subprocess.run(cmd, check=True)

@@ -14,7 +14,9 @@ The script uses `argparse` and accepts the following arguments:
 - `--output-dir` (str): Output directory where subdirectories for each document will be created. Default: `None` (defaults to `--input-dir` if not specified).
 - `--pages` (str): Page indices to process for each document (e.g., `'all'`, `'0'`, `'0-2'`). Default: `"all"`.
 - `--host` (str): vLLM server API base URL. Default: `http://0.0.0.0:8000/v1`.
-- `--model` (str): Model name served by vLLM. Default: `PaddlePaddle/PaddleOCR-VL-1.6`.
+- `--model` (str): Model name served by vLLM. Default: `PaddlePaddle/PaddleOCR-VL-1.8`.
+- `--pipeline-version` (str): Optional `PaddleOCRVL` pipeline version (e.g., `'v1.6'`, `'v1.8'`). Default: `None`.
+- `--restructure-pages` (flag): Enable cross-page restructuring (PaddleOCR-VL-1.8). Default: `False`.
 - `--scale` (float): Render resolution scale for PDF rendering. Default: `2.0`.
 - `--format` (str): Output file format (`text`, `markdown`, `md`, `html`, `json`). Default: `markdown`.
 - `--css` (flag): Enable inline CSS styles in generated HTML tables. Default: `False`.
@@ -22,6 +24,8 @@ The script uses `argparse` and accepts the following arguments:
 - `--no-remove-watermark` (flag): Disable PDF-level background watermark removal (which is enabled by default). Default: `False`.
 - `--watermark-min-width` (float): Minimum width threshold for watermark image object removal. Default: `300.0`.
 - `--save-page-image` (flag): Retain rendered page PNG images in output subdirectories. Default: `False`.
+- `--generate-toc` (flag): Generate `<basename>-toc.json` in `--output-dir` mapping chapters/sections to actual `page_*.md` files. Default: `False`.
+- `--toc-only` (flag): Skip OCR/vLLM and only generate `<basename>-toc.json` from existing `page_*.md` files. Default: `False`.
 
 ## Core Logic & Workflow
 1. **Argument Parsing & Validation**: Validates that `--input-dir` exists. If `--output-dir` is not explicitly specified, defaults the output directory path to `--input-dir`.

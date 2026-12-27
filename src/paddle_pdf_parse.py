@@ -1,6 +1,7 @@
 import argparse
 import base64
 import io
+import json
 import os
 import re
 import shutil
@@ -53,6 +54,203 @@ def str2bool(v):
     else:
         raise argparse.ArgumentTypeError('Boolean value expected.')
 
+def _roman_to_int(s):
+    """Converts a Roman numeral string to an integer, or returns None."""
+    roman_map = {'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100}
+    s = s.lower().strip()
+    if not s or any(ch not in roman_map for ch in s):
+        return None
+    total = 0
+    prev = 0
+    for ch in reversed(s):
+        val = roman_map[ch]
+        total = total - val if val < prev else total + val
+        prev = val
+    return total
+
+def _normalize_heading(text):
+    """Normalizes heading text for fuzzy matching."""
+    return re.sub(r'\s+', ' ', re.sub(r'[^\w\s]', ' ', text.lower())).strip()
+
+def _parse_toc_entries(md_files):
+    """Extracts TOC entries from 'Daftar Isi' / 'Table of Contents' pages."""
+    entries = []
+    in_toc = False
+    stop_headings = ('daftar gambar', 'daftar tabel', 'petunjuk penggunaan', 'peta pemikiran', 'bab 1', 'chapter 1')
+    for page_num, filepath in md_files:
+        if page_num > 25:
+            break
+        with open(filepath, "r", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            heading_match = re.match(r'^#+\s+(.+)$', stripped)
+            if heading_match:
+                h_text = heading_match.group(1).strip().lower()
+                if 'daftar isi' in h_text or 'table of contents' in h_text:
+                    in_toc = True
+                    continue
+                if in_toc and any(h_text.startswith(s) for s in stop_headings):
+                    return entries
+            if not in_toc:
+                continue
+            # Match lines like "Bab 1 Bilangan Bulat ..... 1" or "Kata Pengantar ..... iii"
+            m = re.match(r'^(.+?)\s*(?:\.{2,}|\s{2,})\s*([0-9]+|[ivxlcIVXLC]+)\s*$', stripped)
+            if m:
+                title = m.group(1).strip().rstrip('.').strip()
+                page_label = m.group(2).strip()
+                if title:
+                    entries.append({"title": title, "page_label": page_label})
+    return entries
+
+def _find_heading_page(md_files, title, max_page=None):
+    """Finds the 1-based md file page number where a heading matching title appears."""
+    norm_target = _normalize_heading(title)
+    for page_num, filepath in md_files:
+        if max_page is not None and page_num > max_page:
+            break
+        with open(filepath, "r", encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r'^#+\s+(.+)$', line.strip())
+                if m:
+                    norm_h = _normalize_heading(m.group(1))
+                    if norm_target == norm_h or norm_target in norm_h or (len(norm_h) > 4 and norm_h in norm_target):
+                        return page_num
+    return None
+
+def build_toc_from_markdown_dir(output_subdir, input_basename):
+    """Builds a real page-mapped TOC structure from page_*.md files."""
+    page_files = []
+    for fname in sorted(os.listdir(output_subdir)):
+        m = re.match(r'^page_(\d+)\.md$', fname)
+        if m:
+            page_files.append((int(m.group(1)), os.path.join(output_subdir, fname)))
+    if not page_files:
+        return None
+
+    total_pages = page_files[-1][0]
+    file_by_page = {p: os.path.basename(fp) for p, fp in page_files}
+    toc_entries = _parse_toc_entries(page_files)
+
+    # Compute Arabic page offset (file_page - book_page) using top-level Arabic entries
+    offset = 0
+    if toc_entries:
+        offsets = []
+        for ent in toc_entries:
+            if ent["page_label"].isdigit() and not re.match(r'^[A-Z]\.\s', ent["title"]):
+                book_p = int(ent["page_label"])
+                found_p = _find_heading_page(page_files, ent["title"])
+                if found_p is not None:
+                    offsets.append(found_p - book_p)
+        if offsets:
+            offset = max(set(offsets), key=offsets.count)
+
+    sections = []
+    if toc_entries:
+        # Separate top-level entries and subsections (e.g. "A. ...", "B. ...")
+        flat_resolved = []
+        first_arabic_file_page = None
+        for ent in toc_entries:
+            label = ent["page_label"]
+            is_sub = bool(re.match(r'^[A-Z]\.\s', ent["title"]))
+            if label.isdigit():
+                book_p = int(label)
+                start_p = book_p + offset
+                if not is_sub and first_arabic_file_page is None:
+                    first_arabic_file_page = start_p
+            else:
+                book_p = label
+                start_p = _find_heading_page(page_files, ent["title"], max_page=first_arabic_file_page or 30)
+            flat_resolved.append({
+                "title": ent["title"],
+                "book_page_start": book_p,
+                "start_page": start_p,
+                "is_sub": is_sub,
+            })
+
+        # Compute end_page for top-level and subsections
+        top_indices = [i for i, x in enumerate(flat_resolved) if not x["is_sub"] and x["start_page"] is not None]
+        for idx_pos, idx in enumerate(top_indices):
+            cur = flat_resolved[idx]
+            next_start = None
+            for nxt_idx in top_indices[idx_pos + 1:]:
+                if flat_resolved[nxt_idx]["start_page"] is not None:
+                    next_start = flat_resolved[nxt_idx]["start_page"]
+                    break
+            end_p = (next_start - 1) if next_start is not None else total_pages
+            end_p = max(cur["start_page"], min(end_p, total_pages))
+
+            # Collect subsections belonging to this top-level section
+            sub_end_idx = top_indices[idx_pos + 1] if idx_pos + 1 < len(top_indices) else len(flat_resolved)
+            subs = []
+            sub_items = [x for x in flat_resolved[idx + 1:sub_end_idx] if x["is_sub"] and x["start_page"] is not None]
+            for s_i, sub in enumerate(sub_items):
+                s_next = sub_items[s_i + 1]["start_page"] if s_i + 1 < len(sub_items) else (end_p + 1)
+                s_end = max(sub["start_page"], min(s_next - 1, end_p))
+                subs.append({
+                    "title": sub["title"],
+                    "book_page_start": sub["book_page_start"],
+                    "book_page_end": (s_end - offset) if isinstance(sub["book_page_start"], int) else None,
+                    "start_page": sub["start_page"],
+                    "end_page": s_end,
+                    "start_file": file_by_page.get(sub["start_page"]),
+                    "end_file": file_by_page.get(s_end),
+                })
+
+            sec_obj = {
+                "title": cur["title"],
+                "book_page_start": cur["book_page_start"],
+                "book_page_end": (end_p - offset) if isinstance(cur["book_page_start"], int) else None,
+                "start_page": cur["start_page"],
+                "end_page": end_p,
+                "start_file": file_by_page.get(cur["start_page"]),
+                "end_file": file_by_page.get(end_p),
+            }
+            if subs:
+                sec_obj["subsections"] = subs
+            sections.append(sec_obj)
+    else:
+        # Fallback: scan top-level headings (# or ##) across all page_*.md
+        heading_items = []
+        for page_num, filepath in page_files:
+            with open(filepath, "r", encoding="utf-8") as f:
+                for line in f:
+                    m = re.match(r'^#{1,2}\s+(.+)$', line.strip())
+                    if m:
+                        heading_items.append((m.group(1).strip(), page_num))
+                        break
+        for i, (title, start_p) in enumerate(heading_items):
+            end_p = (heading_items[i + 1][1] - 1) if i + 1 < len(heading_items) else total_pages
+            end_p = max(start_p, end_p)
+            sections.append({
+                "title": title,
+                "start_page": start_p,
+                "end_page": end_p,
+                "start_file": file_by_page.get(start_p),
+                "end_file": file_by_page.get(end_p),
+            })
+
+    return {
+        "document": input_basename,
+        "output_dir": output_subdir,
+        "total_pages": total_pages,
+        "page_offset": offset,
+        "sections": sections,
+    }
+
+def generate_toc_json(output_subdir, toc_path, input_basename):
+    """Generates and writes the real TOC JSON file from existing page_*.md files."""
+    toc_data = build_toc_from_markdown_dir(output_subdir, input_basename)
+    if not toc_data:
+        print(f"Warning: No page_*.md files found in {output_subdir}; skipping TOC generation.")
+        return False
+    with open(toc_path, "w", encoding="utf-8") as wf:
+        json.dump(toc_data, wf, indent=2, ensure_ascii=False)
+    print(f"Successfully wrote TOC JSON ({len(toc_data['sections'])} sections) to: {toc_path}")
+    return True
+
 def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     demo_dir = os.path.dirname(script_dir)
@@ -64,7 +262,9 @@ def main():
     parser.add_argument("--pdf", type=str, default=default_pdf, help="Path to the PDF file")
     parser.add_argument("--pages", type=str, default="0", help="Page indices to process (e.g. '0', '0,1', '0-2', or 'all')")
     parser.add_argument("--host", type=str, default="http://0.0.0.0:8000/v1", help="vLLM server API base URL")
-    parser.add_argument("--model", type=str, default="PaddlePaddle/PaddleOCR-VL-1.6", help="Model name served by vLLM")
+    parser.add_argument("--model", type=str, default="PaddlePaddle/PaddleOCR-VL-1.8", help="Model name served by vLLM")
+    parser.add_argument("--pipeline-version", type=str, default=None, help="Optional PaddleOCRVL pipeline version (e.g. 'v1.6', 'v1.8'). Requires PaddleOCR >= 3.8.0 for 'v1.8'.")
+    parser.add_argument("--restructure-pages", type=str2bool, nargs='?', const=True, default=False, help="Enable cross-page restructuring (merge tables, relevel titles, reconnect paragraphs) via pipeline.restructure_pages() in PaddleOCR-VL-1.8 (default: false).")
     parser.add_argument("--scale", type=float, default=2.0, help="Render resolution scale (higher means better quality but larger image size)")
     parser.add_argument("--output-dir", type=str, default=default_out_dir, help="Directory to save output files")
     parser.add_argument("--format", type=str, default="markdown", choices=["text", "markdown", "md", "html", "json"], help="Output file format")
@@ -73,6 +273,8 @@ def main():
     parser.add_argument("--remove-watermark", type=str2bool, nargs='?', const=True, default=True, help="Attempt to remove background watermark images from the PDF before processing (default: true).")
     parser.add_argument("--watermark-min-width", type=float, default=300.0, help="Minimum width (in PDF points) for an image object to be considered a watermark and removed (default: 300). Use a smaller value to remove smaller watermarks.")
     parser.add_argument("--save-page-image", type=str2bool, nargs='?', const=True, default=False, help="Save rendered page PNG images in the output directory (default: false). Set to false to remove them after processing.")
+    parser.add_argument("--generate-toc", type=str2bool, nargs='?', const=True, default=False, help="Generate <basename>-toc.json mapping chapters/sections to actual page_*.md files (default: false).")
+    parser.add_argument("--toc-only", type=str2bool, nargs='?', const=True, default=False, help="Skip OCR/vLLM and only generate <basename>-toc.json from existing page_*.md files (default: false).")
     args = parser.parse_args()
 
     # Automatically create the output directory if it does not exist
@@ -80,6 +282,15 @@ def main():
         os.makedirs(args.output_dir, exist_ok=True)
 
     input_path = args.pdf
+    input_basename = os.path.splitext(os.path.basename(input_path))[0]
+    output_subdir = os.path.join(args.output_dir, input_basename)
+    os.makedirs(output_subdir, exist_ok=True)
+
+    if args.toc_only:
+        toc_path = os.path.join(args.output_dir, f"{input_basename}-toc.json")
+        generate_toc_json(output_subdir, toc_path, input_basename)
+        return
+
     is_pdf = input_path.lower().endswith('.pdf')
 
     if is_pdf:
@@ -113,22 +324,20 @@ def main():
     # Initialize the official PaddleOCRVL pipeline client pointing to the vLLM server
     print("Initializing official PaddleOCRVL pipeline client...")
     try:
-        pipeline = PaddleOCRVL(
-            vl_rec_backend="vllm-server",
-            vl_rec_server_url=args.host,
-            vl_rec_api_model_name=args.model
-        )
+        pipeline_kwargs = {
+            "vl_rec_backend": "vllm-server",
+            "vl_rec_server_url": args.host,
+            "vl_rec_api_model_name": args.model,
+        }
+        if args.pipeline_version:
+            pipeline_kwargs["pipeline_version"] = args.pipeline_version
+        pipeline = PaddleOCRVL(**pipeline_kwargs)
     except Exception as e:
         print(f"Error initializing PaddleOCRVL pipeline: {e}")
         sys.exit(1)
 
     results = {}
     rendered_images = []
-
-    # Define the output directory specifically for this input
-    input_basename = os.path.splitext(os.path.basename(input_path))[0]
-    output_subdir = os.path.join(args.output_dir, input_basename)
-    os.makedirs(output_subdir, exist_ok=True)
 
     for page_idx in target_pages:
         if is_pdf:
@@ -213,6 +422,23 @@ def main():
             else:
                 print(f"Error processing image: {e}")
 
+    # Optionally apply PaddleOCR-VL-1.8 cross-page restructuring
+    if results and args.restructure_pages:
+        if hasattr(pipeline, "restructure_pages"):
+            print("\nRunning cross-page restructuring (pipeline.restructure_pages)...")
+            ordered_keys = sorted(results.keys())
+            ordered_res = [results[k] for k in ordered_keys]
+            try:
+                restructured = list(pipeline.restructure_pages(ordered_res))
+                if len(restructured) == len(ordered_keys):
+                    results = {k: res for k, res in zip(ordered_keys, restructured)}
+                else:
+                    results = {idx: res for idx, res in enumerate(restructured)}
+            except Exception as e:
+                print(f"Warning: restructure_pages failed, falling back to per-page results: {e}")
+        else:
+            print("Warning: --restructure-pages requires PaddleOCR >= 3.8.0 (pipeline.restructure_pages not found); saving per-page results.")
+
     # Save outputs to file based on chosen format
     if results:
         fmt = args.format.lower()
@@ -292,6 +518,11 @@ def main():
                     print(f"Removed temporary page image: {img_path}")
                 except Exception as e:
                     print(f"Warning: Failed to remove temporary image {img_path}: {e}")
+
+    # Optionally generate <basename>-toc.json from the generated markdown files
+    if args.generate_toc:
+        toc_path = os.path.join(args.output_dir, f"{input_basename}-toc.json")
+        generate_toc_json(output_subdir, toc_path, input_basename)
 
 if __name__ == "__main__":
     main()
