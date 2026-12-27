@@ -56,3 +56,18 @@ Script ini akan menghasilkan dua berkas terpisah agar tampilan pelajar tetap ber
    - `grade_profile`, komposisi modul (`TIPE_*`), dan **Batas Cakupan (`scope_boundaries`)**
    - **Ringkasan Sumber Materi & Aset Visual** (tabel persentase Lokal vs Ref. Web vs AI untuk materi & gambar per bab serta total course)
    - Status tiap unit & daftar lengkap `## Referensi`.
+
+---
+
+### Langkah 4: Independent Subagent QA Review (2 Lapis)
+Setelah validasi skrip dan `build_index.py` lulus, panggil **subagent dengan konteks segar** (`invoke_subagent` dengan `TypeName: "research"` atau `"self"`, `Model: "inherit"` atau `"pro"` untuk penalaran lebih ketat) untuk mengaudit kualitas konten dan visual dari sudut pandang siswa jenjang `grade_profile`:
+
+1. **Lapis 1 — Pedagogical & Language Critic:**
+   - Baca seluruh modul di `<course_dir>/content/*.md` dan bank soal di `<course_dir>/content/soal/*/pool/q*.md`.
+   - Periksa kepatuhan terhadap [writing_standards.md](../_shared/writing_standards.md) & [grade_profiles.md](../_shared/grade_profiles.md): apakah alur *Konkret → Visual → Abstrak* terasa alami, tidak ada loncatan logika, bahasa seperti guru di kelas (tidak kaku/terjemahan), serta pembahasan soal mudah diikuti siswa dengan kecepatan belajar beragam.
+2. **Lapis 2 — Multimodal Visual QA:**
+   - Baca langsung setiap gambar di `<course_dir>/content/images/` menggunakan `read_file` dan bandingkan dengan paragraf/soal yang menautkannya.
+   - Pastikan tidak ada teks terpotong, typo, label/angka keliru, kontras buruk, atau ilustrasi yang tidak sesuai konteks cerita.
+3. **Laporan & Perbaikan (`QA_REVIEW.md`):**
+   - Simpan hasil audit ke `<course_dir>/QA_REVIEW.md` dengan status **`PASS`** atau **`NEEDS_FIX`** per unit/gambar (beserta alasan spesifiknya).
+   - Jika ada item berstatus `NEEDS_FIX`, perbaiki hanya unit/gambar terkait, lalu jalankan ulang `validate_content.py --strict-db`, `optimize_images.py` (jika ada gambar diubah), dan `build_index.py`.

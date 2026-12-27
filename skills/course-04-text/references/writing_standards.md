@@ -8,7 +8,11 @@ Berlaku global untuk **`TIPE_TEXT`**, **`TIPE_SOAL`**, dan **`TIPE_VIDEO`** seba
 
 ## 1. Bahasa, Pedagogi & Notasi Ilmiah
 1. **Bahasa Indonesia Baku & Mengalir (EYD):** Jelas, ramah-edukatif layaknya guru di kelas, langsung masuk konteks tanpa basa-basi klise (*"Halo adik-adik!"*, *"Apa kabar teman-teman?"*), dan jauhi jargon di luar `target_level`.
-2. **Ketepatan Ilmiah (Anti-Slang Mekanis):** Dilarang ungkapan mekanis di teks, pembahasan, maupun voiceover:
+2. **Pedagogi Inklusif (Untuk Semua Tingkat Pemahaman):**
+   - **Alur *Konkret → Visual → Abstrak* (CRA):** Mulai setiap konsep baru dari situasi nyata sehari-hari (suhu, ketinggian, untung-rugi, benda konkret) dan visualnya terlebih dahulu sebelum memperkenalkan simbol, notasi, atau rumus.
+   - **Penjelasan Bertahap (*Micro-scaffolding*):** Sajikan satu ide per paragraf pendek (2–4 kalimat) tanpa loncatan logika. Pada contoh penyelesaian, jelaskan **alasan di balik tiap langkah** (*mengapa langkah ini dilakukan*), bukan sekadar baris hitungan.
+   - **Antisipasi Titik Bingung:** Gunakan `> **Peringatan:**` secara proaktif pada miskonsepsi yang paling sering dialami siswa (misalnya perbandingan nilai negatif atau perbedaan tanda operasi).
+3. **Ketepatan Ilmiah (Anti-Slang Mekanis):** Dilarang ungkapan mekanis di teks, pembahasan, maupun voiceover:
    - ❌ *"angka 3 dicoret"* → ✅ *"faktor 3 pada pembilang dan penyebut saling membagi habis ($\frac{3}{3} = 1$)"*
    - ❌ *"basis dan pangkat saling menghilangkan"* → ✅ *"berdasarkan sifat logaritma $\log_{a}(a^{p}) = p$, nilainya sama dengan $p$"*
    - ❌ *"masuk ke perut fungsi"* → ✅ *"disubstitusikan ke dalam fungsi $f$"*
